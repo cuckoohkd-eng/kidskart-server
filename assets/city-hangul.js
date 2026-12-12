@@ -92,7 +92,7 @@ window.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('pointerdown', e => {
   if (!KS.read) return;
   const el = e.target.closest && e.target.closest('.act, .opt, #menuChip, .pill, .cta, #bHome, .koc, .kocard');
-  if (!el || el.closest('#ko') || el.id === 'qBtn' || el.id === 'callBtn') return;
+  if (!el || el.closest('#ko') || ['qBtn', 'callBtn', 'srvBtn', 'bJump', 'bRun', 'bUp', 'bDown', 'bHorn', 'bPow'].includes(el.id)) return;
   const lb = el.querySelector('.lb, .ol'); koSpeak(lb ? lb.textContent : el.textContent);
 }, true);
 

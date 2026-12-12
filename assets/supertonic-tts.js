@@ -109,6 +109,7 @@
       return { xt, latentMask, latentDimVal, latentLen };
     }
     async synthesize(text, lang, style, speed = 1.05) {
+      const yieldFrame = () => new Promise(r => setTimeout(r, 0));
       const { textIds, textMask } = this.proc.call([text], [lang]);
       const tLen = textIds[0].length;
       const textIdsTensor = new ort.Tensor('int64', new BigInt64Array(textIds[0].map(x => BigInt(x))), [1, tLen]);
@@ -116,9 +117,11 @@
 
       const dpOut = await this.dp.run({ text_ids: textIdsTensor, style_dp: style.dp, text_mask: textMaskTensor });
       const duration = Array.from(dpOut.duration.data).map(d => d / speed);
+      await yieldFrame();
 
       const encOut = await this.enc.run({ text_ids: textIdsTensor, style_ttl: style.ttl, text_mask: textMaskTensor });
       const textEmb = encOut.text_emb;
+      await yieldFrame();
 
       let { xt, latentMask, latentDimVal, latentLen } = this.sampleNoisyLatent(duration);
       const latentMaskTensor = new ort.Tensor('float32', new Float32Array(latentMask.flat(2)), [1, 1, latentLen]);
@@ -137,6 +140,7 @@
           total_step: totalStepTensor,
         });
         xt = new Float32Array(estOut.denoised_latent.data);
+        await yieldFrame();
       }
 
       const finalXt = new ort.Tensor('float32', xt, [1, latentDimVal, latentLen]);

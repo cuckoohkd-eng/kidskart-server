@@ -10,7 +10,7 @@ const BM = { cx: 0, cz: 0, span: 150, drag: null, open: false };
   const mk = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'white-space:nowrap;min-width:min(16vh,70px);padding:1.4vh 12px;border-radius:999px;border:2px solid #fff;background:rgba(255,255,255,.2);color:#fff;font-weight:900;font-size:min(4.6vh,19px)'; b.addEventListener('click', e => { e.stopPropagation(); Snd.click(); fn(); }); return b; };
   side.append(
     mk('➕ 크게', () => { BM.span = Math.max(50, BM.span / 1.5); bigMapDraw(); }),
-    mk('➖ 작게', () => { BM.span = Math.min(world ? (world.max - world.min) * 1.1 : 400, BM.span * 1.5); bigMapDraw(); }),
+    mk('➖ 작게', () => { BM.span = Math.min(world ? (world.max - world.min) * 1.1 : 400, BM.span * 1.5); if (world && BM.span >= world.size * 0.9) { BM.cx = world.size / 2; BM.cz = world.size / 2; } bigMapDraw(); }),
     mk('📍 나', () => { BM.cx = P.pos.x; BM.cz = P.pos.z; bigMapDraw(); }),
     mk('✖ 닫기', bigMapClose));
   box.append(cv, side); document.body.appendChild(box);

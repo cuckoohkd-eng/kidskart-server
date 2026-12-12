@@ -192,7 +192,7 @@ function wakeUp() {
   travel('☀️ 잘 잤다! 쭈욱~', () => {
     restoreEarthEnv(); moveCompsHere(world.group);
     const d = myHomeDoor();
-    if (d) { buildInterior(d, 0, false); P.pos.set(IO.x - 3.2, 0, IO.z - 2.4); P.heading = 0.6; }
+    if (d) { buildInterior(d, 0, false); P.pos.set(IO.x + 8.9, 0, IO.z + 5.4); P.heading = Math.PI / 2; }
     P.mode = 'walk'; P.vel.set(0, 0, 0); P.onGround = true; cam.tDist = 5;
     const W = XW.dream;
     if (W.got >= W.shards.length) { setTimeout(() => { takeItem('dreamlamp'); toast('🌙 꿈 조각을 다 모아서 꿈 램프가 생겼어요! 장식장에 있어요'); }, 600); }

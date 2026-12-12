@@ -37,6 +37,14 @@ function takeItem(kind, shop) {
   if (shop) missionEvent('shop', shop);
 }
 const myName = () => (curAvatar().name || '친구');
+function josaYa(name) {
+  const ch = String(name || '').trim().slice(-1);
+  if (!ch) return '야';
+  const c = ch.charCodeAt(0);
+  if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 > 0 ? '아' : '야';
+  return '야';
+}
+const myCall = () => myName() + josaYa(myName());
 
 // ---------- 입력 ----------
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -195,7 +203,7 @@ function updateCamera(dt) {
   if (time - cam.lastDrag > 1.6) {
     if (P.mode === 'drive' && Math.abs(P.vehicle.v) > 1) cam.yaw = angDamp(cam.yaw, P.vehicle.heading + Math.PI, 2.6, dt);
     else if (P.mode === 'fly' && P.vel.length() > 4) cam.yaw = angDamp(cam.yaw, P.heading + Math.PI, 1.6, dt);
-    else if ((P.mode === 'walk' || P.mode === 'dive') && P.moving > 0.3) cam.yaw = angDamp(cam.yaw, P.heading + Math.PI, 0.7, dt);
+    else if ((P.mode === 'walk' || P.mode === 'dive') && P.moving > 0.3 && !(INT.active && INT.kind === 'home')) cam.yaw = angDamp(cam.yaw, P.heading + Math.PI, 0.7, dt);
   }
   cam.dist = damp(cam.dist, cam.tDist, 8, dt);
   _off.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
@@ -489,7 +497,7 @@ function holdHands(ped) {
   if (P.scale !== 1) { toast('원래 크기로 돌아와야 손을 잡을 수 있어요 🤝'); return; }
   ped.mode = 'follow'; P.comps.push(ped);
   Snd.pop();
-  say(ped, ped.name ? `${myName()}야, 같이 가자! 🤝` : pick(['좋아! 같이 가자 🤝', '손잡고 가요! 💕', '어디 갈까? 😊', '신난다! 🎈']));
+  say(ped, ped.name ? `${myCall()}, 같이 가자! 🤝` : pick(['좋아! 같이 가자 🤝', '손잡고 가요! 💕', '어디 갈까? 😊', '신난다! 🎈']));
   PS.burst(ped.pos.x, ped.pos.y + 1.5, ped.pos.z, 18, ['#ff6fae', '#ffd23f', '#ffffff'], 3);
 }
 function releasePed(ped, msg = true) {
@@ -806,6 +814,7 @@ function updateCompanions(dt) {
     ty = fly ? P.pos.y - 0.25 * (i + 1) : groundAt(tx, tz, P.pos.y + 0.3);
     const ox = c.pos.x, oz = c.pos.z;
     c.pos.x = damp(c.pos.x, tx, k, dt); c.pos.z = damp(c.pos.z, tz, k, dt);
+    if (INT.active && !fly) pushOutBuildings(c.pos, 0.35, c.pos.y + 0.5);
     c.pos.y = fly ? damp(c.pos.y, ty, k, dt) : Math.max(groundAt(c.pos.x, c.pos.z, P.pos.y + 0.3), damp(c.pos.y, ty, 12, dt));
     const sp = Math.hypot(c.pos.x - ox, c.pos.z - oz) / Math.max(dt, 1e-4);
     c.heading = angDamp(c.heading, drive && sp > 0.5 ? Math.atan2(c.pos.x - ox, c.pos.z - oz) : hd, 10, dt);
@@ -1357,6 +1366,44 @@ function renderCreatorUI() {
     tabs.appendChild(b);
   }
   const box = $('copts'); box.textContent = '';
+  if (CR.tab === 'face') {
+    const grp = document.createElement('div'); grp.className = 'cgroup';
+    const p = document.createElement('p'); p.textContent = '내 사진 / AI 얼굴 이미지'; grp.appendChild(p);
+    const row = document.createElement('div'); row.className = 'crow';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = 192; cv.height = 192;
+          const g = cv.getContext('2d'), s = Math.min(img.width, img.height);
+          g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 192, 192);
+          try {
+            const d = g.getImageData(72, 96, 48, 32).data;
+            let rr = 0, gg = 0, bb = 0, n = d.length / 4;
+            for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; }
+            CR.look.skin = '#' + [rr / n, gg / n, bb / n].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+          } catch (_) {}
+          CR.look.facePhoto = cv.toDataURL('image/jpeg', 0.78);
+          Snd.fanfare(); renderCreatorUI(); rebuildPreview();
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+    const pickBtn = document.createElement('button'); pickBtn.className = 'cchip' + (CR.look.facePhoto ? ' on' : '');
+    pickBtn.textContent = CR.look.facePhoto ? '📷 얼굴 사진 바꾸기' : '📷 내 사진으로 얼굴 만들기';
+    pickBtn.addEventListener('click', () => { Snd.click(); inp.click(); });
+    row.append(inp, pickBtn);
+    if (CR.look.facePhoto) {
+      const delBtn = document.createElement('button'); delBtn.className = 'cchip'; delBtn.textContent = '🗑️ 사진 지우기';
+      delBtn.addEventListener('click', () => { Snd.click(); delete CR.look.facePhoto; renderCreatorUI(); rebuildPreview(); });
+      row.appendChild(delBtn);
+    }
+    grp.appendChild(row); box.appendChild(grp);
+  }
   for (const [key, label, type, vals] of CR_OPTS[CR.tab]) {
     const grp = document.createElement('div'); grp.className = 'cgroup';
     const p = document.createElement('p'); p.textContent = label; grp.appendChild(p);
@@ -1497,19 +1544,19 @@ if ($('callBtn')) $('callBtn').addEventListener('click', () => {
 function updateSrvBtn() {
   const b = $('srvBtn');
   if (!b) return;
-  const on = !!(save.serverUrl || location.protocol === 'http:' || location.protocol === 'https:');
-  b.textContent = save.serverUrl ? `🌐 서버: ${save.serverUrl}` : on ? '🌐 서버: 자동 연결' : '🌐 서버 설정';
+  const s = save.serverUrl || '';
+  b.textContent = (s === 'wifi' || s === 'local') ? '📶 서버: 같은 와이파이' : s ? `🌐 서버: ${s}` : '🌐 서버: 온라인 자동';
 }
 updateSrvBtn();
 if ($('srvBtn')) $('srvBtn').addEventListener('click', () => {
   Snd.click();
   const cur = save.serverUrl || '';
-  const v = window.prompt('멀티플레이어 서버 주소를 입력하세요 (예: 192.168.0.10:8765)\n비우면 기본 모드(자동/같은 와이파이)로 돌아가요:', cur);
+  const v = window.prompt('서버 주소 입력 (비우면 기본 온라인 서버 자동 연결, wifi 입력 시 같은 와이파이 모드):', cur);
   if (v === null) return;
   save.serverUrl = v.trim();
   store();
   updateSrvBtn();
-  if (typeof koSpeak === 'function') koSpeak(save.serverUrl ? '서버 주소가 저장됐어요' : '기본 연결로 바꿨어요');
+  if (typeof koSpeak === 'function') koSpeak(save.serverUrl ? '서버 설정이 바뀌었어요' : '온라인 자동 연결로 바꿨어요');
 });
 $('mBack').addEventListener('click', () => { location.href = 'index.html'; });
 $('goBtn').addEventListener('click', () => { Snd.init(); Snd.click(); startPlay(); });
@@ -1614,8 +1661,8 @@ setTimeout(() => {
 window.__city = { HV, HS, XW, WON, TR, PR, RQ, RS, FE, SW, RK, rocketGo, P, get world() { return world; }, INT, MS, startPlay, toMenu, cam, enterDoor, rideElevator, openCreator, CR, enterVehicle, toggleRun, setSuit, avatarThumb };
 
 // ---------- 글자 맞추기: 한 줄(또는 두세 줄)에 들어가도록 글자를 조금씩 줄여요 ----------
-const FIT_ONE = '#sheet h3, .act:not(.main) .lb, .chip, .tip, .mp b, #mission .ms, .opt .ol, .av span, .lbl';
-const FIT_MULTI = [['.act.main .lb', 2], ['.opt small', 2], ['.mp small', 2], ['#mText', 2]];
+const FIT_ONE = '#sheet h3, .act:not(.main) .lb, .chip, .tip, .mp b, #mission .ms, .av span, .lbl';
+const FIT_MULTI = [['.act.main .lb', 2], ['.opt .ol', 2], ['.opt small', 2], ['.mp small', 2], ['#mText', 2]];
 function fitEl(el, multi) {
   const key = el.textContent + '|' + el.clientWidth + '|' + el.clientHeight;
   if (el._fitKey === key) return;

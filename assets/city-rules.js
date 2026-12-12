@@ -5,7 +5,7 @@
 (() => {
   const st = document.createElement('style');
   st.textContent = `
-#ruleHud{position:fixed;left:50%;transform:translateX(-50%);top:max(15vh,56px);z-index:15;display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none}
+#ruleHud{position:fixed;left:50%;transform:translateX(-50%);top:max(15vh,56px);z-index:6;display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none}
 #ruleHud div{border:3px solid #fff;border-radius:999px;padding:.4vh 2.2vw;font-weight:900;font-size:min(4vh,16px);color:#fff;box-shadow:0 4px 12px rgba(40,20,90,.35);white-space:nowrap;font-variant-numeric:tabular-nums}
 #ruleHud .cop{background:linear-gradient(145deg,#2f5bea,#e8384f);animation:copFlash .5s steps(2) infinite}
 #ruleHud .home{background:linear-gradient(145deg,#6c3fd1,#3d9bff)}
@@ -48,7 +48,12 @@ const isNightNow = () => nightOf(dayPhase())[0] > 0.8;
 const nightKey = () => Math.floor(skyClock() / DAY_LEN) + (SKY.force.phase !== undefined ? 0.5 : 0);
 function ngReset() { ruleNpcRemove(NG.npc); NG.npc = null; NG.state = 'idle'; $('ruleHud').children[0].classList.add('hidden'); }
 function ngRing() {
-  NG.state = 'ring'; NG.who = Math.floor(skyClock() / DAY_LEN) % 2 ? 'dad' : 'mom';
+  let who = Math.floor(skyClock() / DAY_LEN) % 2 ? 'dad' : 'mom';
+  if (typeof PARENTS !== 'undefined') {
+    if (PARENTS[who].loc !== 'home') who = who === 'mom' ? 'dad' : 'mom';
+    if (PARENTS[who].loc !== 'home') { NG.state = 'done'; return; }
+  }
+  NG.state = 'ring'; NG.who = who;
   const nm = NG.who === 'mom' ? '엄마' : '아빠';
   let ringT = setInterval(() => { if (NG.state !== 'ring') { clearInterval(ringT); return; } Snd.tone(880, 0.12, 'square', 0.05); Snd.tone(988, 0.12, 'square', 0.05, 0, 0.16); }, 900);
   koShow(p => {
@@ -61,7 +66,7 @@ function ngRing() {
 }
 function ngTalk(nm) {
   NG.state = 'talk';
-  const line = `${myName()}야, 밤이 늦었어! 이제 집에 들어오렴. 1분 안에 안 오면 ${nm}가 데리러 갈 거야!`;
+  const line = `${myCall()}, 밤이 늦었어! 이제 집에 들어오렴. 1분 안에 안 오면 ${nm}가 데리러 갈 거야!`;
   koShow(p => {
     p.appendChild(el('div', 'kt', `📞 ${nm}`));
     p.appendChild(el('div', 'kphone', NG.who === 'mom' ? '👩' : '👨')).style.animation = 'none';
@@ -78,11 +83,13 @@ function ngCaught() {
   P.vel.set(0, 0, 0);
   if (NG.npc) say(NG.npc, '잡았다! 이제 집에 가자 😤', 2);
   Snd.bump(); toast(`🙋 ${nm}한테 잡혔어요! 집으로 가요`);
+  $('ruleHud').children[0].classList.add('hidden');
   setTimeout(() => {
     ruleNpcRemove(NG.npc); NG.npc = null;
     if (P.mode === 'elev') P.mode = 'walk';
     goHomeNow();
-    setTimeout(() => { NG.state = 'done'; $('ruleHud').children[0].classList.add('hidden'); toast(`🌙 ${nm}: "늦게까지 밖에 있으면 걱정돼요. 이제 쉬자~"`); }, 2200);
+    NG.state = 'done';
+    setTimeout(() => { toast(`🌙 ${nm}: "늦게까지 밖에 있으면 걱정돼요. 이제 쉬자~"`); }, 1800);
   }, 1500);
 }
 function ngTick(dt) {
@@ -95,7 +102,8 @@ function ngTick(dt) {
   // 집에 들어왔다가 밤에 또 나가면 다시 전화가 와요
   if (NG.state === 'done') { if (atMyHome() || rulesBusy()) NG.out = 0; else if ((NG.out = (NG.out || 0) + dt) > 15) { NG.out = 0; NG.state = 'armed'; NG.grace = 0; } return; }
   if (NG.state === 'armed') {
-    if (atMyHome()) { NG.grace = 4; return; }
+    if (atMyHome() || SPACE.mode === 'dream') { NG.grace = 4; return; }
+    if (typeof PARENTS !== 'undefined' && PARENTS.mom.loc !== 'home' && PARENTS.dad.loc !== 'home') return;
     if (SPACE.mode === 'maze' || SPACE.mode === 'island' || rulesBusy() || blocked()) return;
     NG.grace -= dt; if (NG.grace <= 0) ngRing();
     return;
@@ -113,7 +121,7 @@ function ngTick(dt) {
         NG.state = 'chase'; NG.t = 0;
         if (INT.active || SPACE.mode) { toast(`🏃 ${nm}가 데리러 왔어요!`); ngCaught(); return; }
         NG.npc = ruleNpc(NG.who === 'mom' ? MOM_LOOK : DAD_LOOK); NG.npc.pos.copy(ruleSpawnBehind(22));
-        say(NG.npc, `${myName()}야~! 집에 가자!`, 2.4); Snd.bell();
+        say(NG.npc, `${myCall()}~! 집에 가자!`, 2.4); Snd.bell();
         toast(`🏃 ${nm}가 데리러 와요! 잡히면 집으로 가요`);
       }
       return;
@@ -124,7 +132,7 @@ function ngTick(dt) {
     if (INT.active || SPACE.mode || NG.t > 45) { ngCaught(); return; }
     if (!NG.npc) return;
     const d = ruleChase(NG.npc, Math.min(11.5, 7 + NG.t * 0.25), dt);
-    if (Math.random() < dt * 0.4) say(NG.npc, pick([`${myName()}야~ 거기 서!`, '밤에는 집에 있어야지! 😤', '같이 집에 가자~']), 1.8);
+    if (Math.random() < dt * 0.4) say(NG.npc, pick([`${myCall()}~ 거기 서!`, '밤에는 집에 있어야지! 😤', '같이 집에 가자~']), 1.8);
     if (d < 1.4 && P.mode !== 'fly') ngCaught();
   }
 }

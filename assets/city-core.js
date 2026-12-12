@@ -526,6 +526,32 @@ function drawFace(g, o) {
   }
 }
 function faceMat(o) {
+  if (o.facePhoto && typeof o.facePhoto === 'string' && o.facePhoto.startsWith('data:image/')) {
+    const key = 'photo|' + o.skin + '|' + o.facePhoto;
+    if (faceCache[key]) return faceCache[key];
+    const t = canvasTex(512, 256, g => {
+      g.fillStyle = o.skin; g.fillRect(0, 0, 512, 256);
+    });
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    const m = faceCache[key] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.65 });
+    const img = new Image();
+    img.onload = () => {
+      const cv = t.image, g = cv.getContext('2d');
+      g.fillStyle = o.skin; g.fillRect(0, 0, 512, 256);
+      g.save();
+      g.beginPath(); g.ellipse(128, 130, 82, 92, 0, 0, Math.PI * 2); g.clip();
+      g.drawImage(img, 128 - 86, 130 - 94, 172, 188);
+      g.restore();
+      const grad = g.createRadialGradient(128, 130, 56, 128, 130, 88);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, o.skin);
+      g.fillStyle = grad;
+      g.beginPath(); g.ellipse(128, 130, 86, 96, 0, 0, Math.PI * 2); g.fill();
+      t.needsUpdate = true;
+    };
+    img.src = o.facePhoto;
+    return m;
+  }
   const key = [o.skin, o.eyes, o.eyeColor, o.brows, o.hairColor, o.nose, o.mouth, o.lips, o.deco].join('|');
   if (faceCache[key]) return faceCache[key];
   const t = canvasTex(512, 256, g => drawFace(g, o));

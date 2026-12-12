@@ -2,10 +2,12 @@
 // ===== 꼬마 시티 탐험 (친구랑 같이): 같은 와이파이에 있으면 자동으로 연결돼요 =====
 // 먼저 들어온 친구가 방장이 되고(TCP 서버 + "여기 있어요" 방송), 나중 친구는 그 방에 들어가요.
 // 서로의 위치·모습을 주고받아서 같은 곳(같은 마을, 같은 별, 같은 집 안)에 있으면 서로 보여요.
+const DEFAULT_SERVER_URL = 'https://kidskart-server.onrender.com';
 function wsResolveUrl() {
-  if (typeof save !== 'undefined' && save.serverUrl) {
-    let u = String(save.serverUrl).trim();
-    if (!u) return '';
+  const raw = typeof save !== 'undefined' && save.serverUrl ? String(save.serverUrl).trim() : '';
+  if (raw === 'wifi' || raw === 'local') return '';
+  if (raw) {
+    let u = raw;
     if (/^https?:\/\//i.test(u)) u = u.replace(/^http/i, 'ws');
     else if (!/^wss?:\/\//i.test(u)) u = 'ws://' + u;
     if (!/\/ws(\?|$)/i.test(u.replace(/^wss?:\/\/[^/]+/, ''))) u = u.replace(/\/+$/, '') + '/ws';
@@ -14,7 +16,7 @@ function wsResolveUrl() {
   if (location.protocol === 'http:' || location.protocol === 'https:') {
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
   }
-  return '';
+  return DEFAULT_SERVER_URL.replace(/^http/i, 'ws') + '/ws';
 }
 function createWsBridge() {
   let ws = null;
@@ -143,7 +145,7 @@ function netChip() {
   const el = $('netChip'); if (!el) return;
   const n = NET.peers.size;
   el.classList.toggle('hidden', !NET.role || !playing);
-  el.textContent = n ? `📶 친구 ${n}명` : NET.role === 'host' ? '📶 친구 기다리는 중' : '📶 연결 중…';
+  el.textContent = n ? `📶 친구 ${n}명` : (NET.b && NET.b.isWs && NET.myId !== null) ? '📶 온라인 (대기 중)' : NET.role === 'host' ? '📶 친구 기다리는 중' : '📶 연결 중…';
 }
 // ---------- 받은 메시지 ----------
 window.onNet = s => {
@@ -185,10 +187,21 @@ window.onNet = s => {
 function onNetMsg(d, from, raw) {
   const host = NET.role === 'host';
   // 방장은 친구가 보낸 걸 다른 친구들에게 전해 줘요 (보낸 사람 번호를 붙여서)
-  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'home', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
+  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
   switch (d.t) {
     case 'hi': {
-      if (!host) { if (d.id !== NET.myId && !NET.peers.has(d.id)) { makePeer(d.id, d.name, d.look); } break; }
+      if (!host) {
+        if (d.id !== NET.myId) {
+          const ex = NET.peers.get(d.id);
+          if (ex) {
+            ex.name = String(d.name || ex.name).slice(0, 12);
+            if (d.look && JSON.stringify(d.look) !== JSON.stringify(ex.look)) { ex.look = d.look; buildPeerPerson(ex); }
+          } else {
+            makePeer(d.id, d.name, d.look);
+          }
+        }
+        break;
+      }
       let pr = NET.peers.get(from);
       if (!pr) { pr = makePeer(from, d.name, d.look); toast(`📶 ${pr.name}(이)가 같이 놀러 왔어요! 👋`); Snd.bell(); }
       setTimeout(netHome, 300); setTimeout(blkSendAll, 600);
@@ -213,10 +226,17 @@ function onNetMsg(d, from, raw) {
     case 'welcome': NET.myId = d.id; setTimeout(netHome, 300); setTimeout(blkSendAll, 600); toast('📶 친구랑 연결됐어요! 같은 곳에 가면 서로 보여요'); Snd.bell(); netChip(); break;
     case 'look': { const pr = NET.peers.get(d.id); if (pr) { pr.look = d.look || {}; pr.name = String(d.name || pr.name).slice(0, 12); buildPeerPerson(pr); } break; }
     case 'bye': { const pr = NET.peers.get(d.id); if (pr) toast(`👋 ${pr.name}(이)가 나갔어요`); dropPeer(d.id); netChip(); break; }
+    case 'needhi': {
+      if (!d.to || d.to === NET.myId) netSend({ t: 'hi', id: NET.myId, name: myName(), look: myLook() });
+      break;
+    }
     case 'st': {
       if (d.id === NET.myId) break;
       let pr = NET.peers.get(d.id);
-      if (!pr) break;
+      if (!pr) {
+        pr = makePeer(d.id, d.name || '친구', d.look || {});
+        netSend({ t: 'needhi', to: d.id });
+      }
       const p = Array.isArray(d.p) ? d.p : null; if (!p || p.length !== 3 || !p.every(Number.isFinite)) break;
       pr.tgt.set(p[0], p[1], p[2]);
       if (!pr.has || pr.place !== d.w) pr.pos.copy(pr.tgt);
@@ -288,7 +308,7 @@ function netTick(dt) {
   const pl = myPlace();
   for (const pr of NET.peers.values()) {
     const tv = pr.has ? toyPeerView(pr) : null;
-    const g = pr.person.g, show = pr.has && (pr.place === pl || !!tv) && now - pr.seen < 4000;
+    const g = pr.person.g, show = pr.has && (pr.place === pl || !!tv) && now - pr.seen < 12000;
     g.visible = show;
     sketchPeerTick(pr, dt, show);
     if (pr.pet) { if (show) petFollow(pr.pet, pr.pos, pr.heading, pr.mode, pr.place, pr.sc, dt); else pr.pet.g.visible = false; }

@@ -133,7 +133,11 @@ server.on('upgrade', (req, sock) => {
     }
   });
 
+  const pingTimer = setInterval(() => {
+    if (!sock.destroyed) try { sock.write(Buffer.from([0x89, 0])); } catch (_) {}
+  }, 20000);
   const cleanup = () => {
+    clearInterval(pingTimer);
     if (!clients.has(id)) return;
     clients.delete(id);
     if (client.name !== null) {

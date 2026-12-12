@@ -111,7 +111,7 @@ function petFollow(pet, ownerPos, ownerHeading, ownerMode, place, sc, dt) {
   pet.helm.visible = SPACE.mode === 'space' || SPACE.mode === 'moon' || SPACE.mode === 'mars' || SPACE.mode === 'sea';
 }
 // ---------- 내 반려동물 ----------
-const PET = { me: null, key: '', ball: null };
+const PET = { me: null, key: '', ball: null, dismissed: false };
 function petSync() {
   const a = curAvatar(), key = (a.pet || 'none') + '|' + (a.petName || '');
   if (key === PET.key) return;
@@ -124,6 +124,7 @@ function petTick(dt) {
   if (!playing) { if (PET.me) PET.me.g.visible = false; return; }
   petSync();
   const pet = PET.me; if (!pet) return;
+  if (PET.dismissed) { pet.g.visible = false; return; }
   petFollow(pet, P.pos, P.heading, P.mode, typeof myPlace === 'function' ? myPlace() : '', P.scale, dt);
   // 공 가지고 오기
   const f = pet.fetch;
@@ -158,6 +159,7 @@ function petMenu() {
     { icon: '🤚', label: '쓰다듬기', sub: '살살 쓰담쓰담', fn: () => { p.act = 'happy'; p.actT = 1.4; P.cheerT = 1; say(p, pick(['헤헤 좋아! 💗', '♪~', '더 해 줘! 😊']), 1.6); Snd.tone(T.sound[1], 0.2, 'sine', 0.1); petLove(1, '기분 최고!'); } },
     { icon: '🎾', label: '공 던지기', sub: '멀리 던지면 물어 와요', fn: petThrow },
     { icon: '🎵', label: '재주 부리기', sub: '빙글빙글 점프!', fn: () => { p.act = 'spin'; p.actT = 1.6; Snd.boing(); say(p, '짜잔~! ✨', 1.5); setTimeout(() => petLove(1, '재주를 부렸어요!'), 1500); } },
+    { icon: '👋', label: '펫 내보내기', sub: '집으로 쉬러 보내요', fn: () => { PET.dismissed = true; p.g.visible = false; Snd.click(); toast(`👋 ${p.name}(을)를 집으로 보냈어요!`); } },
   ]);
 }
 function petThrow() {

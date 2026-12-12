@@ -140,8 +140,8 @@ function holdParent(k) {
   ped.person.g.scale.setScalar(ped.person.o.scale || 1);
   P.comps.push(ped);
   Snd.pop();
-  say(ped, `${myName()}야, 손잡고 같이 가자! 🤝`, 2.6);
-  if (typeof koSpeak === 'function') koSpeak(`${myName()}야, 손잡고 같이 가자!`, true, { style: pr.voice });
+  say(ped, `${myCall()}, 손잡고 같이 가자! 🤝`, 2.6);
+  if (typeof koSpeak === 'function') koSpeak(`${myCall()}, 손잡고 같이 가자!`, true, { style: pr.voice });
   PS.burst(ped.pos.x, ped.pos.y + 1.5, ped.pos.z, 20, ['#ff6fae', '#ffd23f', '#ffffff'], 3);
   uiKey = '';
 }
@@ -189,6 +189,8 @@ function missingParents() {
   return ['mom', 'dad'].map(k => PARENTS[k]).filter(pr => pr.loc !== 'home' && pr.loc !== 'holding');
 }
 function parentsTick() {
+  const hb = $('bHome');
+  if (hb) hb.textContent = (INT.active && INT.kind === 'home' && INT.door === myHomeDoor()) ? '🚪 밖으로' : '🏠 집으로';
   const here = INT.active ? 'inside' : (SPACE.mode || 'town');
   for (const k of ['mom', 'dad']) {
     const pr = PARENTS[k];
@@ -490,7 +492,7 @@ function goHomeNow() {
   if (blocked()) closeSheet();
   const d = myHomeDoor();
   if (!d) { toast('🏠 집을 찾을 수 없어요'); return; }
-  if (INT.active && INT.door === d) { toast('🏠 여기가 우리 집이에요!'); return; }
+  if (INT.active && INT.door === d) { exitInterior(false); return; }
   if (P.mode === 'rocket' || (typeof RK !== 'undefined' && RK.phase)) { toast('🚀 우주선이 움직이는 중이에요! 도착하면 눌러요'); return; }
   Snd.init(); Snd.click();
   if (P.mode === 'drive' && P.vehicle) { P.vehicle.v = 0; exitVehicle(); }
