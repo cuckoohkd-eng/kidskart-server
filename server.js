@@ -57,6 +57,7 @@ function handleMessage(sender, raw) {
   let d;
   try { d = JSON.parse(raw); } catch (_) { return; }
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'ping') { sendTo(sender, { t: 'pong' }); return; }
   if (d.t === 'hi') {
     sender.name = String(d.name || '친구').slice(0, 12);
     sender.look = d.look || {};
@@ -108,10 +109,12 @@ server.on('upgrade', (req, sock) => {
   clients.set(id, client);
 
   let buf = Buffer.alloc(0);
+  let fragChunks = [], fragOpcode = 0;
   sock.on('data', chunk => {
     buf = Buffer.concat([buf, chunk]);
     while (buf.length >= 2) {
       const b0 = buf[0], b1 = buf[1];
+      const fin = (b0 & 0x80) !== 0;
       const opcode = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       let len = b1 & 0x7f, off = 2;
@@ -129,7 +132,22 @@ server.on('upgrade', (req, sock) => {
       buf = buf.subarray(off + maskLen + len);
       if (opcode === 0x8) { sock.end(); return; }
       if (opcode === 0x9) { try { sock.write(Buffer.from([0x8a, 0])); } catch (_) {} continue; }
-      if (opcode === 0x1) handleMessage(client, payload.toString('utf8'));
+      if (opcode === 0xa) continue;
+      if (opcode === 0x1 || opcode === 0x2) {
+        if (fin) {
+          if (opcode === 0x1) handleMessage(client, payload.toString('utf8'));
+        } else {
+          fragOpcode = opcode;
+          fragChunks = [payload];
+        }
+      } else if (opcode === 0x0 && fragChunks.length) {
+        fragChunks.push(payload);
+        if (fin) {
+          const full = Buffer.concat(fragChunks);
+          fragChunks = [];
+          if (fragOpcode === 0x1) handleMessage(client, full.toString('utf8'));
+        }
+      }
     }
   });
 

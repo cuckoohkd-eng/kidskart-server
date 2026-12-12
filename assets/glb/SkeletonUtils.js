@@ -1,6 +1,15 @@
 (function() {
 'use strict';
-const {} = THREE;
+const {
+	AnimationClip,
+	AnimationMixer,
+	Matrix4,
+	Quaternion,
+	QuaternionKeyframeTrack,
+	SkeletonHelper,
+	Vector3,
+	VectorKeyframeTrack
+} = THREE;
 
 
 function retarget( target, source, options = {} ) {

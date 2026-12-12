@@ -37,8 +37,8 @@ function createWsBridge() {
       if (!url) return;
       try { ws = new WebSocket(url); } catch (_) { NET.retryAt = netNow() + 3000; return; }
       const cur = ws;
-      cur.onopen = () => { if (ws === cur && NET.active) window.onNet(JSON.stringify({ t: 'connected' })); };
-      cur.onmessage = e => { if (ws === cur && NET.active) window.onNet(JSON.stringify({ t: 'msg', from: 0, data: e.data })); };
+      cur.onopen = () => { if (ws === cur && NET.active) { NET.lastRx = netNow(); NET.pingT = 0; window.onNet(JSON.stringify({ t: 'connected' })); } };
+      cur.onmessage = e => { if (ws === cur && NET.active) { NET.lastRx = netNow(); window.onNet(JSON.stringify({ t: 'msg', from: 0, data: e.data })); } };
       cur.onclose = () => { if (ws === cur) { ws = null; if (NET.active) window.onNet(JSON.stringify({ t: 'closed' })); } };
       cur.onerror = () => { if (ws === cur) { try { cur.close(); } catch (_) {} } };
     },
@@ -226,6 +226,7 @@ function onNetMsg(d, from, raw) {
     case 'welcome': NET.myId = d.id; setTimeout(netHome, 300); setTimeout(blkSendAll, 600); toast('📶 친구랑 연결됐어요! 같은 곳에 가면 서로 보여요'); Snd.bell(); netChip(); break;
     case 'look': { const pr = NET.peers.get(d.id); if (pr) { pr.look = d.look || {}; pr.name = String(d.name || pr.name).slice(0, 12); buildPeerPerson(pr); } break; }
     case 'bye': { const pr = NET.peers.get(d.id); if (pr) toast(`👋 ${pr.name}(이)가 나갔어요`); dropPeer(d.id); netChip(); break; }
+    case 'pong': break;
     case 'needhi': {
       if (!d.to || d.to === NET.myId) netSend({ t: 'hi', id: NET.myId, name: myName(), look: myLook() });
       break;
@@ -297,6 +298,20 @@ function netTick(dt) {
   // 내 모습이 바뀌면 다시 알려요
   const lk = JSON.stringify(myLook());
   if (lk !== NET.lastLook && NET.role && (NET.role === 'host' || NET.myId !== null)) { NET.lastLook = lk; netSend({ t: 'look', id: NET.myId, name: myName(), look: myLook() }); }
+  if (NET.b && NET.b.isWs && NET.active) {
+    NET.pingT = (NET.pingT || 0) + dt;
+    if (NET.pingT >= 10) {
+      NET.pingT = 0;
+      netSend({ t: 'ping' });
+      if (NET.peers.size === 0 && NET.myId !== null) netSend({ t: 'hi', id: NET.myId, name: myName(), look: myLook() });
+    }
+    if (NET.lastRx && now - NET.lastRx > 28000) {
+      NET.lastRx = now;
+      NET.myId = null;
+      NET.b.join(wsResolveUrl());
+      netChip();
+    }
+  }
   NET.sendT -= dt;
   if (NET.role && NET.sendT <= 0 && (NET.role === 'host' || NET.myId !== null)) {
     NET.sendT = 0.12;
