@@ -46,8 +46,8 @@ scene.add(sun, sun.target);
 scene.fog = new THREE.Fog(0xd6efff, 90, 330);
 
 const QUALITY_CFG = {
-  low:    { label: '🐢 그래픽: 나쁨', pr: 0.75, shadow: false, far: 450,  ped: 0.45 },
-  normal: { label: '⚡ 그래픽: 보통', pr: 1.0,  shadow: false, far: 900,  ped: 0.7  },
+  low:    { label: '🐢 그래픽: 나쁨', pr: 0.75, shadow: false, far: 1400, ped: 0.45 },
+  normal: { label: '⚡ 그래픽: 보통', pr: 1.0,  shadow: false, far: 1400, ped: 0.7  },
   high:   { label: '✨ 그래픽: 좋음', pr: 1.35, shadow: true,  far: 1400, ped: 1.0  },
   ultra:  { label: '💎 그래픽: 최고', pr: 2.0,  shadow: true,  far: 1800, ped: 1.2  },
 };

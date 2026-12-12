@@ -12,13 +12,31 @@
   const GLB_ACTIVE = new Set();
   const loader = new THREE.GLTFLoader();
 
+  function b64ToBuf(b64) {
+    const bin = atob(b64), len = bin.length, u8 = new Uint8Array(len);
+    for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
+  }
+
+  function loadB64Script(key, ok, fail) {
+    if (window.__GLB_B64 && window.__GLB_B64[key]) { ok(window.__GLB_B64[key]); return; }
+    const s = document.createElement('script');
+    s.src = `glb/${key}.b64.js`;
+    s.onload = () => {
+      if (window.__GLB_B64 && window.__GLB_B64[key]) ok(window.__GLB_B64[key]);
+      else fail();
+    };
+    s.onerror = fail;
+    document.head.appendChild(s);
+  }
+
   function loadGlb(key, cb) {
     const cfg = GLB_MODELS[key];
     if (!cfg) return;
     if (GLB_CACHE[key]) { cb(GLB_CACHE[key]); return; }
     if (GLB_WAIT[key]) { GLB_WAIT[key].push(cb); return; }
     GLB_WAIT[key] = [cb];
-    loader.load(cfg.file, gltf => {
+    const finish = gltf => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
@@ -34,8 +52,12 @@
       GLB_CACHE[key] = entry;
       const q = GLB_WAIT[key]; delete GLB_WAIT[key];
       q.forEach(fn => fn(entry));
-    }, undefined, () => {
-      const q = GLB_WAIT[key]; delete GLB_WAIT[key];
+    };
+    const fail = () => { const q = GLB_WAIT[key]; delete GLB_WAIT[key]; };
+    loadB64Script(key, b64 => {
+      try { loader.parse(b64ToBuf(b64), '', finish, fail); } catch (_) { fail(); }
+    }, () => {
+      loader.load(cfg.file, finish, undefined, fail);
     });
   }
 
