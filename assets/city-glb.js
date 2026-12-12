@@ -121,7 +121,8 @@
     g.mixer.update(dt);
     // 비행/앉기 자세 보정
     g.holder.rotation.x = (act === 'fly' || act === 'dive') ? 0.65 : 0;
-    g.holder.position.y = act === 'sit' ? -0.35 : 0;
+    g.holder.position.y = act === 'sit' ? -0.42 : 0;
+    g.holder.scale.setScalar(act === 'sit' ? 0.78 : 1);
   };
 
   // 기본 아바타 목록 뒤에 3D 휴머노이드 캐릭터 3종 추가
