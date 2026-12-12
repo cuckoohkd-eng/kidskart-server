@@ -187,7 +187,7 @@ window.onNet = s => {
 function onNetMsg(d, from, raw) {
   const host = NET.role === 'host';
   // 방장은 친구가 보낸 걸 다른 친구들에게 전해 줘요 (보낸 사람 번호를 붙여서)
-  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
+  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'duel', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
   switch (d.t) {
     case 'hi': {
       if (!host) {
