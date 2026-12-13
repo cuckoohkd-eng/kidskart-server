@@ -640,9 +640,10 @@ function buildSea(W, solid) {
 
 // ----- 마을 만들기 -----
 function blockKinds(key, N) {
+  if (key === 'skycity') key = 'city';
   const kinds = new Array(N * N).fill('town');
   const c = Math.floor((N - 1) / 2), at = (i, j, k) => { kinds[i * N + j] = k; };
-  if (key === 'city' || key === 'skycity' || key === 'under') { at(c, c, 'park'); at(0, N - 1, 'garden'); }
+  if (key === 'city' || key === 'under') { at(c, c, 'park'); at(0, N - 1, 'garden'); }
   else if (key === 'beach') { at(c, c, 'plaza'); at(0, 0, 'garden'); }
   else if (key === 'snow') { at(c, c, 'xmas'); at(N - 1, 0, 'rink'); at(0, N - 1, 'garden'); }
   else if (key === 'country') {
@@ -653,7 +654,8 @@ function blockKinds(key, N) {
 }
 function buildWorld(key) {
   disposeWorld();
-  const T = MAPS[key], { N, BS, RW } = T, cell = BS + RW;
+  const baseKey = key === 'skycity' ? 'city' : key;
+  const T = MAPS[baseKey], { N, BS, RW } = T, cell = BS + RW;
   const W = world = { key, T, N, BS, RW, cell, size: N * cell, group: new THREE.Group(), geos: [], cols: [], blocks: [], anim: [],
     pastures: [], peds: [], cars: [], vehicles: [], cows: [], doors: [], plots: [], roofs: [], lane: RW * 0.17, park: RW / 2 - 1.4,
     landmark: null, high: null, garden: null, piers: [], seaZ: undefined, island: null, lights: null, placeCars: [], boatSpots: [], dock: null };
@@ -664,16 +666,9 @@ function buildWorld(key) {
   hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]);
 
   const gtex = TEX.ground.clone(); gtex.needsUpdate = true;
-  if (key === 'skycity') {
-    const span = W.max - W.min;
-    gtex.repeat.set(22, 22);
-    const ground = addMesh(new THREE.BoxGeometry(span, 10, span), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 0.95 }), false);
-    ground.position.set(W.size / 2, -5.02, W.size / 2);
-  } else {
-    gtex.repeat.set(220, 220);
-    const ground = addMesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 1 }), false);
-    ground.position.set(W.size / 2, -0.02, W.size / 2);
-  }
+  gtex.repeat.set(220, 220);
+  const ground = addMesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 1 }), false);
+  ground.position.set(W.size / 2, -0.02, W.size / 2);
 
   const roads = new Batch(), walks = new Batch(), solid = new Batch(), bld = new Batch(), clouds = new Batch();
   const white = C('#ffffff');
@@ -707,17 +702,17 @@ function buildWorld(key) {
     if (T.top === 'tile') walks.add(G.box, M(bl.cx, topY / 2, bl.cz, BS, topY, BS), white, topUV(BS, BS, 2));
     else solid.add(G.box, M(bl.cx, topY / 2, bl.cz, BS, topY, BS), C(T.top === 'snow' ? '#f7faff' : '#8fd66a'));
     if (bl.kind === 'garden') fillGarden(W, bl, solid);
-    else if (key === 'city' || key === 'skycity' || key === 'under') fillCity(W, bl, solid, bld);
-    else if (key === 'country') fillFarm(W, bl, solid);
-    else if (key === 'beach') fillBeach(W, bl, solid);
+    else if (baseKey === 'city' || baseKey === 'under') fillCity(W, bl, solid, bld);
+    else if (baseKey === 'country') fillFarm(W, bl, solid);
+    else if (baseKey === 'beach') fillBeach(W, bl, solid);
     else fillSnow(W, bl, solid);
   }
-  if (key !== 'skycity' && key !== 'under') for (let i = 0; i < 70; i++) {
+  if (baseKey !== 'under') for (let i = 0; i < 70; i++) {
     const a = rand(0, Math.PI * 2), r = W.size * 0.72 + rand(20, 120);
     const x = W.size / 2 + Math.cos(a) * r, z = W.size / 2 + Math.sin(a) * r;
     if (T.sea && z > W.size + RW / 2 + 10) continue;
-    if (key === 'snow') treePine(solid, x, 0, z, rand(1.2, 2), true);
-    else if (key === 'beach') palm(solid, x, 0, z, rand(1, 1.5));
+    if (baseKey === 'snow') treePine(solid, x, 0, z, rand(1.2, 2), true);
+    else if (baseKey === 'beach') palm(solid, x, 0, z, rand(1, 1.5));
     else if (Math.random() < 0.5) treePine(solid, x, 0, z, rand(1.2, 2)); else treeRound(solid, x, 0, z, rand(1.2, 2));
   }
   if (T.sea) buildSea(W, solid);
@@ -783,18 +778,19 @@ function nearestBlock(x, z) {
   for (const bl of world.blocks) { const d = Math.hypot(bl.cx - x, bl.cz - z); if (d < bd) { bd = d; best = bl; } }
   return best;
 }
+const NPC_NAMES = ['서희', '선호', '광득', '유진', '민준', '서연', '하준', '지우', '도윤', '수빈', '예준', '하은', '시우', '지아', '주원', '다은', '은우', '소율', '건우', '채원', '우진', '지민', '연우', '아린'];
 function addPed(W, look, bl, s, name) {
   const p = makePerson(look);
   W.group.add(p.g);
   const ped = { person: p, bl, s, dir: Math.random() < 0.5 ? 1 : -1, speed: rand(1.1, 1.6), mode: 'path', t: 0,
-    pos: new THREE.Vector3(), heading: 0, vy: 0, greetCD: rand(3, 10), target: null, dodgeV: null, name: name || null };
+    pos: new THREE.Vector3(), heading: 0, vy: 0, greetCD: rand(3, 10), target: null, dodgeV: null, name: name || NPC_NAMES[W.peds.length % NPC_NAMES.length] };
   const [x, z] = perimeterAt(bl, s);
   ped.pos.set(x, bl.top, z);
   W.peds.push(ped);
   return ped;
 }
 function spawnPeople(W) {
-  const n = Math.round(W.T.peds * ((QUALITY_CFG[save.quality] || QUALITY_CFG.normal).ped));
+  const n = Math.round(W.T.peds * 2 * ((QUALITY_CFG[save.quality] || QUALITY_CFG.normal).ped));
   for (let i = 0; i < n; i++) addPed(W, randomPersonOpts(), pick(W.blocks), rand(0, 400));
 }
 function spawnCows(W) {
@@ -863,6 +859,17 @@ function spawnVehicles(W) {
     startEdge(v); v.tr.s = rand(0, W.BS * 0.8);
     v.cruise = type === 'bus' ? 6.5 : type === 'tractor' ? 5 : rand(7, 10);
     placeOnPath(v); v.heading = v.targetH;
+    // 운전자 추가
+    if (v.vt && v.vt.seats && v.vt.seats[0]) {
+      const drv = makePerson(randomPersonOpts());
+      v.tilt.add(drv.g);
+      drv.g.position.set(...v.vt.seats[0]);
+      drv.g.rotation.set(0, 0, 0);
+      drv.g.scale.setScalar(0.72);
+      pose(drv, v.vt.bike ? 'ride' : 'sit');
+      if (!v.vt.bike) drv.armL.rotation.x = drv.armR.rotation.x = -1.1;
+      v.driver = drv;
+    }
     W.group.add(v.g); W.cars.push(v); W.vehicles.push(v);
   }
   // 세워진 탈것 (타기 가능): 지도마다 꼭 있어야 하는 것부터

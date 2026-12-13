@@ -1,93 +1,129 @@
 'use strict';
-// ===== 하늘 도시(구름 위) & 지하 도시(수정 동굴) + 외곽 이동 =====
+// ===== 하늘 도시(반짝 도시 위 공중 부양) & 지하 도시(수정 동굴) =====
 (() => {
-  function buildSkyCityExtras(W) {
-    const cx = W.size / 2, cz = W.size / 2;
-    const span = W.max - W.min, half = span / 2;
+  const SKY_Y = 72;
+  const SKY_HALF = 58;
 
-    // 1. 떠 있는 섬 아래쪽 암반 테두리 & 구름 바다
-    const underM = new THREE.MeshStandardMaterial({ color: 0xb5d6f5, roughness: 0.9 });
-    const rim = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(half * 1.15, half * 0.45, 22, 8)), underM);
-    rim.position.set(cx, -16, cz); rim.rotation.y = Math.PI / 8;
-    W.group.add(rim);
+  function buildFloatingSkyCity(W) {
+    const cx = W.size / 2, cz = W.size / 2;
+    const x0 = cx - SKY_HALF, x1 = cx + SKY_HALF;
+    const z0 = cz - SKY_HALF, z1 = cz + SKY_HALF;
+    W.skyIsland = { x0, x1, z0, z1, y: SKY_Y, cx, cz };
+
+    // 1. 공중 섬 상판 + 바닥 착지 판정 (world.roofs 등록 -> 위에서 떨어지면 아래 반짝 도시로 바로 추락!)
+    const topMat = new THREE.MeshStandardMaterial({ color: 0xeef8ff, map: typeof TEX !== 'undefined' ? TEX.tile : null, roughness: 0.85 });
+    const slab = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(SKY_HALF * 2, 3.2, SKY_HALF * 2)), topMat);
+    slab.position.set(cx, SKY_Y - 1.6, cz); slab.receiveShadow = true;
+    W.group.add(slab);
+    W.roofs.push({ x0, x1, z0, z1, roofY: SKY_Y });
+
+    // 섬 아래 역삼각 암반/구름 받침
+    const underM = new THREE.MeshStandardMaterial({ color: 0xbadbff, roughness: 0.9 });
+    const cone = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(SKY_HALF * 1.18, 12, 16, 8)), underM);
+    cone.position.set(cx, SKY_Y - 11.2, cz); cone.rotation.y = Math.PI / 8;
+    W.group.add(cone);
 
     // 외곽 경계 발광 띠 (끝에서 떨어지면 반짝 도시로!)
-    const edgeM = new THREE.MeshBasicMaterial({ color: 0x5be7ff, transparent: true, opacity: 0.65 });
-    const makeBar = (w, d, x, z) => {
-      const b = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w, 0.35, d)), edgeM);
-      b.position.set(x, 0.25, z); W.group.add(b);
+    const edgeM = new THREE.MeshBasicMaterial({ color: 0x5be7ff, transparent: true, opacity: 0.7 });
+    const addRim = (w, d, x, z) => {
+      const m = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w, 0.45, d)), edgeM);
+      m.position.set(x, SKY_Y + 0.22, z); W.group.add(m);
     };
-    makeBar(span, 0.7, cx, W.min + 0.5);
-    makeBar(span, 0.7, cx, W.max - 0.5);
-    makeBar(0.7, span, W.min + 0.5, cz);
-    makeBar(0.7, span, W.max - 0.5, cz);
+    addRim(SKY_HALF * 2, 0.8, cx, z0 + 0.4);
+    addRim(SKY_HALF * 2, 0.8, cx, z1 - 0.4);
+    addRim(0.8, SKY_HALF * 2, x0 + 0.4, cz);
+    addRim(0.8, SKY_HALF * 2, x1 - 0.4, cz);
 
-    // 2. 주변과 아래를 감싸는 뭉게구름
+    // 2. 하늘 도시 건물들 (각 건물에 y0~h 충돌 + 옥상 착지 등록)
+    const bCols = [0xff8fab, 0x8ecae6, 0xbde0fe, 0xffd166, 0xc77dff, 0x80ed99, 0xffafcc, 0xa0c4ff];
+    const bPos = [
+      [-36, -36, 14, 18, 14], [36, -36, 14, 22, 14],
+      [-36,  36, 14, 16, 14], [36,  36, 14, 20, 14],
+      [-38,   0, 12, 14, 18], [38,   0, 12, 15, 18],
+      [  0, -38, 18, 17, 12], [ 0,  38, 18, 13, 12],
+    ];
+    bPos.forEach(([ox, oz, bw, bh, bd], idx) => {
+      const bx = cx + ox, bz = cz + oz;
+      const bm = new THREE.MeshStandardMaterial({
+        color: bCols[idx % bCols.length],
+        map: typeof TEX !== 'undefined' ? TEX.facade : null,
+        roughness: 0.65,
+      });
+      const bld = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(bw, bh, bd)), bm);
+      bld.position.set(bx, SKY_Y + bh / 2, bz); bld.castShadow = true; bld.receiveShadow = true;
+      W.group.add(bld);
+      W.cols.push({ x0: bx - bw / 2, x1: bx + bw / 2, z0: bz - bd / 2, z1: bz + bd / 2, y0: SKY_Y, h: SKY_Y + bh });
+      W.roofs.push({ x0: bx - bw / 2, x1: bx + bw / 2, z0: bz - bd / 2, z1: bz + bd / 2, roofY: SKY_Y + bh });
+    });
+
+    // 중앙 하늘 광장 분수대
+    const fRing = new THREE.Mesh(ownGeo(new THREE.TorusGeometry(5.5, 0.6, 8, 24)), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+    fRing.rotation.x = Math.PI / 2; fRing.position.set(cx, SKY_Y + 0.4, cz);
+    const fWat = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(5.2, 5.2, 0.4, 24)), new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.78 }));
+    fWat.position.set(cx, SKY_Y + 0.25, cz);
+    W.group.add(fRing, fWat);
+
+    // 3. 주변 뭉게구름 띠
     const clM = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xdff2ff, emissiveIntensity: 0.35 });
     const clGeo = ownGeo(new THREE.SphereGeometry(1, 10, 8));
-    for (let i = 0; i < 42; i++) {
-      const a = (i / 42) * Math.PI * 2;
-      const dist = half + 14 + (i % 4) * 20;
-      const y = -10 + Math.sin(i * 1.7) * 14;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const dist = SKY_HALF + 12 + (i % 3) * 14;
+      const y = SKY_Y - 6 + Math.sin(i * 1.7) * 8;
       const cg = new THREE.Group();
       cg.position.set(cx + Math.cos(a) * dist, y, cz + Math.sin(a) * dist);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 3; k++) {
         const p = new THREE.Mesh(clGeo, clM);
-        p.position.set((k - 1.5) * 4.2, (k % 2) * 1.6, ((k * 3) % 3 - 1) * 2.4);
-        p.scale.set(5 + (k % 2) * 2, 3.4, 4.5);
+        p.position.set((k - 1) * 4, (k % 2) * 1.4, (k % 2 - 0.5) * 2);
+        p.scale.set(5, 3.2, 4.2);
         cg.add(p);
       }
       W.group.add(cg);
     }
 
-    // 3. 거대한 무지개 아치
+    // 4. 무지개 아치
     const rbCols = [0xff595e, 0xff924c, 0xffca3a, 0x8ac926, 0x1982c4, 0x6a4c93];
     rbCols.forEach((col, i) => {
       const arc = new THREE.Mesh(
-        ownGeo(new THREE.TorusGeometry(half * 0.72 - i * 1.6, 0.85, 8, 44, Math.PI)),
+        ownGeo(new THREE.TorusGeometry(SKY_HALF * 0.8 - i * 1.3, 0.75, 8, 40, Math.PI)),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
       );
-      arc.position.set(cx, 2, cz - 12);
+      arc.position.set(cx, SKY_Y + 1, cz - 8);
       W.group.add(arc);
     });
 
-    // 4. 둥실둥실 열기구 4개
+    // 5. 둥실둥실 열기구 4개
     const balloons = [];
     const balCols = [0xff6fae, 0xffd23f, 0x4cc9f0, 0x80ed99];
     for (let i = 0; i < 4; i++) {
       const bg = new THREE.Group();
-      const env = new THREE.Mesh(ownGeo(new THREE.SphereGeometry(4.2, 14, 12)), new THREE.MeshStandardMaterial({ color: balCols[i], roughness: 0.5 }));
-      env.scale.y = 1.25; env.position.y = 6;
-      const bsk = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(2.2, 1.8, 2.2)), new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.85 }));
-      bsk.position.y = 0;
+      const env = new THREE.Mesh(ownGeo(new THREE.SphereGeometry(3.8, 12, 10)), new THREE.MeshStandardMaterial({ color: balCols[i], roughness: 0.5 }));
+      env.scale.y = 1.25; env.position.y = 5.5;
+      const bsk = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(2, 1.6, 2)), new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.85 }));
       bg.add(env, bsk);
-      const ang = (i / 4) * Math.PI * 2 + 0.4, rr = half * 0.65;
-      const baseY = 26 + (i % 2) * 8;
+      const ang = (i / 4) * Math.PI * 2 + 0.4, rr = SKY_HALF * 0.75;
+      const baseY = SKY_Y + 18 + (i % 2) * 6;
       bg.position.set(cx + Math.cos(ang) * rr, baseY, cz + Math.sin(ang) * rr);
       W.group.add(bg);
       balloons.push({ bg, baseY, ph: i * 1.5 });
     }
 
-    // 5. 구름 아래 멀리 보이는 반짝 도시 미니어처
-    const miniCity = new THREE.Group();
-    miniCity.position.set(cx, -82, cz);
-    const pad = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(260, 4, 260)), new THREE.MeshBasicMaterial({ color: 0x66b064 }));
-    miniCity.add(pad);
-    const mbGeo = ownGeo(new THREE.BoxGeometry(1, 1, 1));
-    const mbM = new THREE.MeshBasicMaterial({ color: 0xffe484 });
-    for (let i = 0; i < 36; i++) {
-      const m = new THREE.Mesh(mbGeo, mbM);
-      const h = 8 + (i * 7) % 24;
-      m.scale.set(9, h, 9);
-      m.position.set(((i % 6) - 2.5) * 32, h / 2, (((i / 6) | 0) - 2.5) * 32);
-      miniCity.add(m);
-    }
-    W.group.add(miniCity);
+    // 6. 반짝 도시 공원 → 하늘 도시로 올라가는 하늘빛 엘리베이터 빔 (걸어서도 올라갈 수 있게!)
+    const liftX = cx - 10, liftZ = cz - 10;
+    const liftM = new THREE.MeshBasicMaterial({ color: 0x5be7ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+    const liftBeam = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(2.4, 3.2, SKY_Y + 4, 16, 1, true)), liftM);
+    liftBeam.position.set(liftX, (SKY_Y + 4) / 2, liftZ);
+    const liftPad = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(2.8, 3.0, 0.3, 18)), new THREE.MeshBasicMaterial({ color: 0x5be7ff }));
+    liftPad.position.set(liftX, 0.22, liftZ);
+    W.group.add(liftBeam, liftPad);
+    W.skyLift = { x: liftX, z: liftZ };
 
-    W.anim.push(dt => {
+    W.anim.push(() => {
       const t = performance.now() / 1000;
-      for (const b of balloons) b.bg.position.y = b.baseY + Math.sin(t * 1.1 + b.ph) * 2.8;
-      edgeM.opacity = 0.48 + Math.sin(t * 3.5) * 0.22;
+      for (const b of balloons) b.bg.position.y = b.baseY + Math.sin(t * 1.1 + b.ph) * 2.4;
+      edgeM.opacity = 0.5 + Math.sin(t * 3.5) * 0.22;
+      liftM.opacity = 0.22 + Math.sin(t * 3.0) * 0.1;
+      liftBeam.rotation.y = t * 0.8;
     });
   }
 
@@ -95,16 +131,13 @@
     const cx = W.size / 2, cz = W.size / 2;
     const span = W.max - W.min, half = span / 2;
 
-    // 1. 동굴 천장 (외곽 가장자리는 뚫려 있어 위로 올라가는 출구 느낌!)
     const rockM = new THREE.MeshStandardMaterial({ color: 0x2a1e47, roughness: 0.95, side: THREE.DoubleSide });
     const ceil = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(half * 0.84, half * 0.96, 10, 12, 1, true)), rockM);
     ceil.position.set(cx, 54, cz);
-    W.group.add(ceil);
     const cap = new THREE.Mesh(ownGeo(new THREE.CircleGeometry(half * 0.84, 12)), rockM);
     cap.rotation.x = Math.PI / 2; cap.position.set(cx, 59, cz);
-    W.group.add(cap);
+    W.group.add(ceil, cap);
 
-    // 2. 천장 종유석 & 거대 빛나는 수정 기둥
     const cryCols = [0x9d4edd, 0x00f5d4, 0xf15bb5, 0x00bbf9];
     const cryGeo = ownGeo(new THREE.ConeGeometry(1, 1, 6));
     for (let i = 0; i < 28; i++) {
@@ -118,8 +151,6 @@
       c.position.set(cx + Math.cos(a) * dist, h / 2 - 0.5, cz + Math.sin(a) * dist);
       c.rotation.z = (Math.random() - 0.5) * 0.25;
       W.group.add(c);
-
-      // 천장 종유석
       if (i % 2 === 0) {
         const st = new THREE.Mesh(cryGeo, rockM);
         st.scale.set(2.6, 11 + (i % 4) * 3, 2.6);
@@ -129,7 +160,6 @@
       }
     }
 
-    // 3. 외곽 상승 출구 빛기둥 (밖으로 올라가면 반짝 도시로!)
     const beamM = new THREE.MeshBasicMaterial({ color: 0x72efdd, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
     const beams = [];
     const corners = [
@@ -151,28 +181,45 @@
     });
   }
 
-  // buildWorld 후킹하여 하늘 도시 / 지하 도시 추가 오브젝트 생성
+  // buildWorld 후킹: 반짝 도시('city')와 하늘 도시('skycity') 위에 실제 3D 하늘 도시 생성
   if (typeof buildWorld === 'function') {
     const _bw = buildWorld;
     buildWorld = function (key) {
       _bw(key);
-      if (world && key === 'skycity') buildSkyCityExtras(world);
-      else if (world && key === 'under') buildUnderCityExtras(world);
+      if (!world) return;
+      if (key === 'city' || key === 'skycity') {
+        buildFloatingSkyCity(world);
+        if (key === 'skycity' && typeof P !== 'undefined' && P.pos) {
+          P.pos.set(world.size / 2, SKY_Y + 0.5, world.size / 2);
+          P.vel.set(0, 0, 0);
+        }
+      } else if (key === 'under') {
+        buildUnderCityExtras(world);
+      }
     };
   }
 
-  // 외곽 끝 이동 감지 → 반짝 도시로 낙하/상승 전환
-  let edgeBusy = false;
-  function triggerReturnToCity(fromKey) {
+  // 시작할 때도 skycity면 하늘 도시 위에서 시작
+  if (typeof startPlay === 'function') {
+    const _sp = startPlay;
+    startPlay = function () {
+      _sp();
+      if (world && world.key === 'skycity' && typeof P !== 'undefined' && P.pos) {
+        P.pos.set(world.size / 2, SKY_Y + 0.5, world.size / 2);
+        P.vel.set(0, 0, 0);
+        if (typeof cam !== 'undefined') cam.target.copy(P.pos);
+      }
+    };
+  }
+
+  // 지하 도시 외곽 상승 전환 + 반짝 도시 하늘 승강기 / 하늘 도시 추락 알림
+  let edgeBusy = false, wasInSky = false, liftCd = 0;
+  function triggerUnderToCity() {
     if (edgeBusy) return;
     edgeBusy = true;
-    const isSky = fromKey === 'skycity';
     if (typeof P !== 'undefined' && P.mode === 'drive' && typeof exitVehicle === 'function') exitVehicle();
-    if (typeof Snd !== 'undefined') { isSky ? Snd.boing() : Snd.hero(); }
-    const msg = isSky
-      ? '☁️ 하늘 도시 끝에서 구름 아래 반짝 도시로 떨어집니다! 🏙️'
-      : '💎 지하 도시 밖으로 솟아올라 반짝 도시로 갑니다! 🏙️';
-    if (typeof fade === 'function') fade(true, msg);
+    if (typeof Snd !== 'undefined') Snd.hero();
+    if (typeof fade === 'function') fade(true, '💎 지하 도시 밖으로 솟아올라 반짝 도시로 갑니다! 🏙️');
     setTimeout(() => {
       try {
         save.map = 'city';
@@ -180,12 +227,12 @@
         if (typeof buildWorldSeeded === 'function') buildWorldSeeded('city');
         if (typeof renderMaps === 'function') renderMaps();
         if (typeof P !== 'undefined' && world) {
-          P.pos.set(world.size / 2, isSky ? 26 : 5, world.size / 2);
-          P.vel.set(0, isSky ? -10 : 12, 0);
+          P.pos.set(world.size / 2, 5, world.size / 2);
+          P.vel.set(0, 12, 0);
           if (typeof cam !== 'undefined') cam.target.copy(P.pos);
         }
-        if (typeof Snd !== 'undefined') { isSky ? Snd.land() : Snd.pop(); }
-        if (typeof toast === 'function') toast(isSky ? '☁️ 구름을 뚫고 반짝 도시에 착지했어요!' : '💎 땅 위로 나와 반짝 도시에 도착했어요!');
+        if (typeof Snd !== 'undefined') Snd.pop();
+        if (typeof toast === 'function') toast('💎 땅 위로 나와 반짝 도시에 도착했어요!');
       } finally {
         if (typeof fade === 'function') fade(false);
         setTimeout(() => { edgeBusy = false; }, 1200);
@@ -197,14 +244,46 @@
     const _ucEdge = updateCamera;
     window.updateCamera = function (dt) {
       _ucEdge(dt);
-      if (edgeBusy || typeof playing === 'undefined' || !playing || typeof world === 'undefined' || !world) return;
+      if (typeof playing === 'undefined' || !playing || typeof world === 'undefined' || !world) return;
       if ((typeof INT !== 'undefined' && INT.active) || (typeof SPACE !== 'undefined' && SPACE.mode)) return;
       if (window.__duel && window.__duel.active) return;
-      if (world.key !== 'skycity' && world.key !== 'under') return;
-      const pp = (P.mode === 'drive' && P.vehicle) ? P.vehicle.pos : P.pos;
-      if (!pp) return;
-      if (pp.x <= world.min + 1.2 || pp.x >= world.max - 1.2 || pp.z <= world.min + 1.2 || pp.z >= world.max - 1.2) {
-        triggerReturnToCity(world.key);
+
+      // 1. 반짝 도시 <-> 하늘 도시 실시간 공중 이동 (화면 전환 없이!)
+      if (world.skyIsland && typeof P !== 'undefined' && P.pos) {
+        if (liftCd > 0) liftCd -= dt;
+        // 공원 하늘빛 기둥을 밟으면 하늘 도시로 슝 올라감
+        if (world.skyLift && P.mode === 'walk' && P.pos.y < SKY_Y - 2 && liftCd <= 0) {
+          const d = Math.hypot(P.pos.x - world.skyLift.x, P.pos.z - world.skyLift.z);
+          if (d < 2.8) {
+            P.vel.y = 60; P.onGround = false; liftCd = 2.8;
+            if (typeof Snd !== 'undefined') Snd.hero();
+            if (typeof PS !== 'undefined') PS.burst(P.pos.x, P.pos.y + 1, P.pos.z, 35, ['#5be7ff', '#ffffff'], 5);
+            if (typeof toast === 'function') toast('☁️ 하늘 도시로 올라가요!');
+          }
+        }
+        // 상승 기둥 타고 올라갈 때 중력 잠시 줄여 부드럽게 SKY_Y까지 도달
+        if (liftCd > 0 && P.pos.y < SKY_Y + 1 && P.vel.y > 0) {
+          P.pos.x = damp(P.pos.x, world.skyIsland.cx, 3, dt);
+          P.pos.z = damp(P.pos.z, world.skyIsland.cz, 3, dt);
+        }
+        // 하늘 도시 도달 / 추락 토스트
+        const onSkyNow = P.pos.y >= SKY_Y - 1.5 && P.pos.x >= world.skyIsland.x0 && P.pos.x <= world.skyIsland.x1 && P.pos.z >= world.skyIsland.z0 && P.pos.z <= world.skyIsland.z1;
+        if (onSkyNow && !wasInSky) {
+          wasInSky = true;
+          if (typeof toast === 'function') toast('☁️ 하늘 도시에 도착했어요! 끝에서 떨어지면 아래 반짝 도시로 내려가요!');
+        } else if (wasInSky && P.pos.y < 8 && P.onGround) {
+          wasInSky = false;
+          if (typeof Snd !== 'undefined') Snd.land();
+          if (typeof toast === 'function') toast('🏙️ 반짝 도시에 착지했어요!');
+        }
+      }
+
+      // 2. 지하 도시 외곽 -> 반짝 도시 전환
+      if (!edgeBusy && world.key === 'under') {
+        const pp = (P.mode === 'drive' && P.vehicle) ? P.vehicle.pos : P.pos;
+        if (pp && (pp.x <= world.min + 1.2 || pp.x >= world.max - 1.2 || pp.z <= world.min + 1.2 || pp.z >= world.max - 1.2)) {
+          triggerUnderToCity();
+        }
       }
     };
   }

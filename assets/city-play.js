@@ -346,6 +346,38 @@ function updateBubbles(dt) {
   if (P.mode === 'drive') placeOver(tag, P.vehicle.pos.x, P.vehicle.y + (P.vehicle.vt.bike ? 2.3 : 2.6), P.vehicle.pos.z);
   else placeOver(tag, P.pos.x, P.pos.y + (P.mode === 'rest' && P.rest.kind === 'sleep' ? 1.5 : 2.25), P.pos.z);
   if (bubbles.some(b => b.target === P)) tag.style.display = 'none';
+  updateNpcTags();
+}
+const npcTagPool = [];
+function updateNpcTags() {
+  if (!playing || !world || !Array.isArray(world.peds) || (typeof INT !== 'undefined' && INT.active) || (typeof SPACE !== 'undefined' && SPACE.mode)) {
+    for (const el of npcTagPool) el.style.display = 'none';
+    return;
+  }
+  const ref = P.mode === 'drive' && P.vehicle ? P.vehicle.pos : P.pos;
+  const near = [];
+  for (const ped of world.peds) {
+    if (!ped.name || !ped.person || !ped.person.g.visible) continue;
+    const dx = ped.pos.x - ref.x, dz = ped.pos.z - ref.z, d2 = dx * dx + dz * dz;
+    if (d2 < 784 && !bubbles.some(b => b.target === ped)) near.push([d2, ped]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  const maxTags = Math.min(18, near.length);
+  for (let i = 0; i < maxTags; i++) {
+    let el = npcTagPool[i];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tag npc-tag';
+      el.style.background = 'rgba(22,26,58,0.68)';
+      el.style.fontSize = '11px';
+      $('bubbles').appendChild(el);
+      npcTagPool.push(el);
+    }
+    const ped = near[i][1], sc = ped.person.g.scale.y || 1;
+    el.textContent = ped.name;
+    placeOver(el, ped.pos.x, ped.pos.y + 2.15 * sc, ped.pos.z, 0.85);
+  }
+  for (let i = maxTags; i < npcTagPool.length; i++) npcTagPool[i].style.display = 'none';
 }
 (() => { const t = document.createElement('div'); t.className = 'tag'; t.id = 'nameTag'; $('bubbles').appendChild(t); })();
 let toastTimer = 0;
@@ -526,6 +558,7 @@ function letGo() {
 }
 function enterVehicle(v) {
   if (P.scale !== 1) { toast('원래 크기로 돌아와야 탈 수 있어요 🚗'); return; }
+  if (v.driver) { v.tilt.remove(v.driver.g); v.driver = null; }
   const seats = v.vt.seats;
   P.mode = 'drive'; P.vehicle = v; v.parked = false; v.v = 0;
   const pg = P.person.g;
