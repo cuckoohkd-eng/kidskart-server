@@ -18,6 +18,14 @@ const MAPS = {
              N: 4, BS: 38, RW: 12, road: 'snowroad', top: 'snow', sky: ['#7fa9ff', '#eef4ff'], fog: [0xe8eeff, 70, 300], ground: '#f4f8ff', hemi: [0xf4f8ff, 0xb8c4dc],
              traffic: 11, peds: 24, shops: ['arcade', 'toy', 'bakery'], snow: true, lights: true, extraPark: 8,
              park: ['firetruck', 'bicycle', 'sedan', 'van', 'truck', 'scooter', 'bus', 'suv', 'pickup'], cars: ['sedan', 'van', 'bus', 'police', 'suv', 'pickup'] },
+  skycity: { name: '하늘 도시', icon: '☁️', desc: '구름 위 도시! 끝에서 떨어지면 반짝 도시로!', grad: 'linear-gradient(145deg,#48c6ef,#6f86d6)',
+             N: 4, BS: 38, RW: 12, road: 'tile', top: 'tile', sky: ['#2e9fff', '#eef9ff'], fog: [0xdff4ff, 95, 360], ground: '#eaf6ff', hemi: [0xffffff, 0xbcdfff],
+             traffic: 10, peds: 22, shops: ['arcade', 'icecream', 'toy'], lights: true, extraPark: 8, skyCity: true,
+             park: ['sports', 'scooter', 'bicycle', 'sedan', 'minicar', 'van', 'suv'], cars: ['sedan', 'taxi', 'sports', 'van', 'minicar', 'bus'] },
+  under:   { name: '지하 도시', icon: '💎', desc: '빛나는 수정 동굴! 밖으로 올라가면 반짝 도시로!', grad: 'linear-gradient(145deg,#432371,#9b5de5)',
+             N: 4, BS: 38, RW: 12, road: 'asphalt', top: 'tile', sky: ['#140e2a', '#35225e'], fog: [0x231746, 65, 260], ground: '#4a3d6b', hemi: [0xc8b6ff, 0x3b2c5e],
+             traffic: 10, peds: 22, shops: ['arcade', 'toy', 'bakery'], lights: true, extraPark: 8, underCity: true,
+             park: ['suv', 'truck', 'motorbike', 'sedan', 'pickup', 'van', 'minicar'], cars: ['sedan', 'van', 'truck', 'police', 'suv', 'ambulance'] },
 };
 const MAP_KEYS = Object.keys(MAPS);
 if (!MAPS[save.map]) save.map = 'city';
@@ -634,7 +642,7 @@ function buildSea(W, solid) {
 function blockKinds(key, N) {
   const kinds = new Array(N * N).fill('town');
   const c = Math.floor((N - 1) / 2), at = (i, j, k) => { kinds[i * N + j] = k; };
-  if (key === 'city') { at(c, c, 'park'); at(0, N - 1, 'garden'); }
+  if (key === 'city' || key === 'skycity' || key === 'under') { at(c, c, 'park'); at(0, N - 1, 'garden'); }
   else if (key === 'beach') { at(c, c, 'plaza'); at(0, 0, 'garden'); }
   else if (key === 'snow') { at(c, c, 'xmas'); at(N - 1, 0, 'rink'); at(0, N - 1, 'garden'); }
   else if (key === 'country') {
@@ -655,9 +663,17 @@ function buildWorld(key) {
   scene.fog.color.set(T.fog[0]); scene.fog.near = T.fog[1]; scene.fog.far = T.fog[2];
   hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]);
 
-  const gtex = TEX.ground.clone(); gtex.needsUpdate = true; gtex.repeat.set(220, 220);
-  const ground = addMesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 1 }), false);
-  ground.position.set(W.size / 2, -0.02, W.size / 2);
+  const gtex = TEX.ground.clone(); gtex.needsUpdate = true;
+  if (key === 'skycity') {
+    const span = W.max - W.min;
+    gtex.repeat.set(22, 22);
+    const ground = addMesh(new THREE.BoxGeometry(span, 10, span), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 0.95 }), false);
+    ground.position.set(W.size / 2, -5.02, W.size / 2);
+  } else {
+    gtex.repeat.set(220, 220);
+    const ground = addMesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: T.ground, map: gtex, roughness: 1 }), false);
+    ground.position.set(W.size / 2, -0.02, W.size / 2);
+  }
 
   const roads = new Batch(), walks = new Batch(), solid = new Batch(), bld = new Batch(), clouds = new Batch();
   const white = C('#ffffff');
@@ -691,12 +707,12 @@ function buildWorld(key) {
     if (T.top === 'tile') walks.add(G.box, M(bl.cx, topY / 2, bl.cz, BS, topY, BS), white, topUV(BS, BS, 2));
     else solid.add(G.box, M(bl.cx, topY / 2, bl.cz, BS, topY, BS), C(T.top === 'snow' ? '#f7faff' : '#8fd66a'));
     if (bl.kind === 'garden') fillGarden(W, bl, solid);
-    else if (key === 'city') fillCity(W, bl, solid, bld);
+    else if (key === 'city' || key === 'skycity' || key === 'under') fillCity(W, bl, solid, bld);
     else if (key === 'country') fillFarm(W, bl, solid);
     else if (key === 'beach') fillBeach(W, bl, solid);
     else fillSnow(W, bl, solid);
   }
-  for (let i = 0; i < 70; i++) {
+  if (key !== 'skycity' && key !== 'under') for (let i = 0; i < 70; i++) {
     const a = rand(0, Math.PI * 2), r = W.size * 0.72 + rand(20, 120);
     const x = W.size / 2 + Math.cos(a) * r, z = W.size / 2 + Math.sin(a) * r;
     if (T.sea && z > W.size + RW / 2 + 10) continue;

@@ -1015,6 +1015,20 @@ const MISSIONS = {
     { kind: 'shop', arg: 'bakery', icon: '🍞', text: '빵집에서 따끈한 빵 받기' },
     { kind: 'enterHouse', icon: '🏠', text: '' },
   ],
+  skycity: [
+    { kind: 'find', icon: '🔍', who: '구름 요정', look: { shirt: '#66d9ff', pants: '#ffffff', outfit: 'dress', hair: 'pigtail', hairColor: '#a29bfe', acc: 'wings', eyes: 'big', skin: '#ffe3cc', scale: 0.82 }, text: '하늘 도시 어딘가에 있는 구름 요정 찾기' },
+    { kind: 'high', icon: '🦸', text: '슈퍼맨이 되어 구름 위 제일 높은 빌딩까지 날기' },
+    { kind: 'shop', arg: 'icecream', icon: '🍦', text: '아이스크림 가게에서 구름 아이스크림 받기' },
+    { kind: 'arcade', icon: '🎮', text: '하늘 오락실에서 게임 한 판 하기' },
+    { kind: 'friends', n: 3, icon: '🤝', text: '친구 3명과 손잡고 공원 가기' },
+  ],
+  under: [
+    { kind: 'find', icon: '🔍', who: '보석 탐험가', look: { shirt: '#9b5de5', pants: '#2d3436', outfit: 'jacket', hair: 'cap', hairColor: '#ffd23f', acc: 'backpack', eyes: 'sharp', skin: '#f5c9a3' }, text: '지하 도시 어딘가에 있는 보석 탐험가 찾기' },
+    { kind: 'ride', arg: ['suv', 'truck'], icon: '🚙', text: '지하 탐험 차를 타고 달려 보기' },
+    { kind: 'shop', arg: 'toy', icon: '🧸', text: '장난감 가게에서 선물 받기' },
+    { kind: 'arcade', icon: '🎮', text: '지하 오락실에서 게임 한 판 하기' },
+    { kind: 'friends', n: 3, icon: '🤝', text: '친구 3명과 손잡고 수정 공원 가기' },
+  ],
 };
 // v3.2: 건물 이름표, 배, 보물섬 미션
 MISSIONS.city.push(
