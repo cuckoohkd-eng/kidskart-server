@@ -73,6 +73,142 @@
     return clips[0] || null;
   }
 
+  // 카툰 셰이딩용 4단계 그라데이션 텍스처
+  const TOON_GRAD = (() => {
+    const data = new Uint8Array([92, 92, 92, 255, 162, 162, 162, 255, 224, 224, 224, 255, 255, 255, 255, 255]);
+    const t = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+    t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+    return t;
+  })();
+
+  function findBone(root, names) {
+    let found = null;
+    root.traverse(o => {
+      if (found || !o.isBone) return;
+      const n = o.name.toLowerCase();
+      if (n.includes('end') || n.includes('nub')) return;
+      for (const k of names) if (n.includes(k)) { found = o; break; }
+    });
+    return found;
+  }
+
+  // .glb 휴머노이드 뼈대에 모자·안경·왕관·날개·가방 등 모듈형 파츠 장착
+  function attachGlbParts(model, look, key) {
+    if (!look) return;
+    const headBone = findBone(model, ['head']);
+    const spineBone = findBone(model, ['spine2', 'spine1', 'spine']);
+    // 본 스케일 보정 (Mixamo 모델은 cm/m 스케일이 달라 월드 기준 0.01~1.0으로 정규화)
+    const ws = new THREE.Vector3();
+    if (headBone) {
+      headBone.updateWorldMatrix(true, false);
+      headBone.getWorldScale(ws);
+      const hs = 1 / Math.max(0.001, ws.y);
+      const hMount = new THREE.Group();
+      // 모델별 머리 중심/앞쪽 오프셋 미세 조정
+      const isSol = key === 'Soldier', isX = key === 'Xbot';
+      hMount.position.set(0, 0.09 * hs, (isSol ? 0.02 : 0.01) * hs);
+      hMount.scale.setScalar(0.32 * hs);
+      if (isSol) hMount.rotation.y = Math.PI; // Soldier는 rotY=PI로 뒤집혀 있으므로 앞방향 맞춤
+      headBone.add(hMount);
+
+      // 안경 장착
+      if (look.glasses && look.glasses !== 'none' && typeof buildGlasses === 'function') {
+        const gg = new THREE.Group();
+        gg.position.set(0, 0.02, 0.06);
+        gg.scale.setScalar(0.95);
+        buildGlasses(gg, look.glasses);
+        hMount.add(gg);
+      }
+      // 머리 장식 장착
+      if (look.acc === 'crown') {
+        const m = new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.6, roughness: 0.25 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20), m);
+        ring.rotation.x = Math.PI / 2; ring.position.y = 0.42; hMount.add(ring);
+        for (let i = 0; i < 5; i++) {
+          const a = i / 5 * Math.PI * 2;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 5), m);
+          sp.position.set(Math.cos(a) * 0.22, 0.52, Math.sin(a) * 0.22); hMount.add(sp);
+        }
+      } else if (look.acc === 'headphones') {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x2d3436, roughness: 0.4 }));
+        band.position.y = 0.08; hMount.add(band);
+        const padM = new THREE.MeshStandardMaterial({ color: 0xff6fae, roughness: 0.35 });
+        for (const s of [-1, 1]) {
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 14), padM);
+          pad.rotation.z = Math.PI / 2; pad.position.set(s * 0.34, 0.04, 0); hMount.add(pad);
+        }
+      } else if (look.acc === 'bow') {
+        const bm = new THREE.MeshStandardMaterial({ color: 0xff6fae, roughness: 0.45 });
+        for (const s of [-1, 1]) {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 8), bm);
+          c.rotation.z = s * Math.PI / 2; c.position.set(s * 0.12, 0.38, -0.08); hMount.add(c);
+        }
+        const mid = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), bm);
+        mid.position.set(0, 0.38, -0.08); hMount.add(mid);
+      } else if (look.acc === 'flower') {
+        const ym = new THREE.MeshStandardMaterial({ color: 0xffd23f }), pm = new THREE.MeshStandardMaterial({ color: 0xff8fc8 });
+        const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), ym); ctr.position.set(0.28, 0.24, 0.08); hMount.add(ctr);
+        for (let i = 0; i < 5; i++) {
+          const a = i / 5 * Math.PI * 2;
+          const pt = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), pm);
+          pt.position.set(0.28 + Math.cos(a) * 0.08, 0.24 + Math.sin(a) * 0.08, 0.09); hMount.add(pt);
+        }
+      } else if (look.acc === 'beanie') {
+        const capM = new THREE.MeshStandardMaterial({ color: look.shirt2 && look.shirt2 !== '#ffffff' ? look.shirt2 : '#e8384f', roughness: 0.7 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), capM);
+        dome.position.set(0, 0.16, -0.02); hMount.add(dome);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        pom.position.set(0, 0.5, -0.02); hMount.add(pom);
+      }
+    }
+    if (spineBone) {
+      spineBone.updateWorldMatrix(true, false);
+      spineBone.getWorldScale(ws);
+      const ss = 1 / Math.max(0.001, ws.y);
+      const sMount = new THREE.Group();
+      sMount.scale.setScalar(0.36 * ss);
+      if (key === 'Soldier') sMount.rotation.y = Math.PI;
+      spineBone.add(sMount);
+      if (look.acc === 'wings') {
+        const wm = new THREE.MeshStandardMaterial({ color: 0xffd6f2, transparent: true, opacity: 0.82, emissive: 0xff9ad5, emissiveIntensity: 0.25, side: THREE.DoubleSide });
+        for (const s of [-1, 1]) {
+          const w = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), wm);
+          w.scale.set(0.95, 1.35, 0.1);
+          w.position.set(s * 0.45, 0.18, -0.35);
+          w.rotation.set(0.15, s * 0.45, s * 0.45);
+          sMount.add(w);
+        }
+      } else if (look.acc === 'backpack') {
+        const pm = new THREE.MeshStandardMaterial({ color: 0xff8a3d, roughness: 0.65 });
+        const pk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.34), pm);
+        pk.position.set(0, 0.05, -0.45); sMount.add(pk);
+      } else if (look.acc === 'scarf') {
+        const sm = new THREE.MeshStandardMaterial({ color: 0xe8384f, roughness: 0.7 });
+        const sc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 16), sm);
+        sc.rotation.x = Math.PI / 2; sc.position.set(0, 0.45, 0); sMount.add(sc);
+      }
+    }
+  }
+
+  function applyGlbToonAndColors(model, look, key) {
+    model.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const old = o.material;
+      const col = old.color ? old.color.clone() : new THREE.Color(0xffffff);
+      // Xbot은 메쉬 부위별로 사용자 옷 색상을 은은하게 반영
+      if (key === 'Xbot' && look && look.shirt) {
+        if ((o.name || '').toLowerCase().includes('surface')) col.lerp(new THREE.Color(look.shirt), 0.55);
+      }
+      o.material = new THREE.MeshToonMaterial({
+        color: col,
+        map: old.map || null,
+        gradientMap: TOON_GRAD,
+        skinning: !!o.isSkinnedMesh,
+      });
+      o.castShadow = true; o.receiveShadow = true;
+    });
+  }
+
   const _mp = makePerson;
   makePerson = function (look) {
     const p = _mp(look);
@@ -87,6 +223,8 @@
       p.b.visible = false;
       const model = THREE.SkeletonUtils.clone(entry.scene);
       holder.add(model);
+      applyGlbToonAndColors(model, look, key);
+      attachGlbParts(model, look, key);
       const mixer = new THREE.AnimationMixer(model);
       const cIdle = pickClip(entry.clips, ['idle', 'agree', 'survey']);
       const cWalk = pickClip(entry.clips, ['walk', 'sneak']);
@@ -110,18 +248,19 @@
     const dt = Math.min(0.05, (now - g.lastT) / 1000);
     g.lastT = now;
     let target = g.actions.idle;
-    if (act === 'run') target = g.actions.run || g.actions.walk || g.actions.idle;
+    if (act === 'run' || act === 'dance' || act === 'cheer') target = g.actions.run || g.actions.walk || g.actions.idle;
     else if (act === 'walk' || act === 'swim') target = g.actions.walk || g.actions.run || g.actions.idle;
     if (target && target !== g.cur) {
       if (g.cur) g.cur.fadeOut(0.18);
       target.reset().fadeIn(0.18).play();
       g.cur = target;
     }
-    if (g.cur) g.cur.timeScale = act === 'walk' ? Math.max(0.6, spd) : act === 'run' ? 1.15 : 1;
+    if (g.cur) g.cur.timeScale = act === 'walk' ? Math.max(0.6, spd) : act === 'run' ? 1.15 : (act === 'dance' || act === 'cheer') ? 1.35 : 1;
     g.mixer.update(dt);
-    // 비행/앉기 자세 보정
+    // 비행/앉기/이모트 자세 보정
     g.holder.rotation.x = (act === 'fly' || act === 'dive') ? 0.65 : 0;
-    g.holder.position.y = act === 'sit' ? -0.42 : 0;
+    g.holder.rotation.y = act === 'dance' ? Math.sin(t * 7) * 0.65 : 0;
+    g.holder.position.y = act === 'sit' ? -0.42 : (act === 'dance' || act === 'cheer') ? Math.abs(Math.sin(t * 8)) * 0.16 : 0;
     g.holder.scale.setScalar(act === 'sit' ? 0.78 : 1);
   };
 
