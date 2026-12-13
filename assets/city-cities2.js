@@ -108,7 +108,51 @@
       balloons.push({ bg, baseY, ph: i * 1.5 });
     }
 
-    // 6. 반짝 도시 공원 → 하늘 도시로 올라가는 하늘빛 엘리베이터 빔 (걸어서도 올라갈 수 있게!)
+    // 6. 하늘 도시 도로 루프 + 달리는 자동차(운전자 포함) + 걸어 다니는 주민들
+    const rMat = new THREE.MeshStandardMaterial({ color: 0x4f545e, map: typeof TEX !== 'undefined' ? TEX.asphalt : null, roughness: 0.9 });
+    const rdR = 23, rdW = 8.5;
+    const addRd = (w, d, x, z) => {
+      const m = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(w, 0.08, d)), rMat);
+      m.position.set(x, SKY_Y + 0.04, z); m.receiveShadow = true; W.group.add(m);
+    };
+    addRd(rdR * 2 + rdW, rdW, cx, cz - rdR);
+    addRd(rdR * 2 + rdW, rdW, cx, cz + rdR);
+    addRd(rdW, rdR * 2 - rdW, cx - rdR, cz);
+    addRd(rdW, rdR * 2 - rdW, cx + rdR, cz);
+
+    const skyCars = [];
+    const carCols = ['#ff595e', '#3d9bff', '#ffd23f', '#34c759'];
+    const carTypes = ['sedan', 'sports', 'taxi', 'minicar'];
+    if (typeof makeVehicle === 'function') {
+      for (let i = 0; i < 4; i++) {
+        const v = makeVehicle(carTypes[i], carCols[i]);
+        if (typeof makePerson === 'function' && v.vt && v.vt.seats && v.vt.seats[0]) {
+          const drv = makePerson(typeof randomPersonOpts === 'function' ? randomPersonOpts() : {});
+          v.tilt.add(drv.g); drv.g.position.set(...v.vt.seats[0]); drv.g.scale.setScalar(0.72);
+          if (typeof pose === 'function') { pose(drv, 'sit'); drv.armL.rotation.x = drv.armR.rotation.x = -1.1; }
+        }
+        W.group.add(v.g);
+        skyCars.push({ v, s: i * 44, spd: 8 + i * 0.8 });
+      }
+    }
+
+    const skyPeds = [];
+    const sNames = typeof NPC_NAMES !== 'undefined' ? NPC_NAMES : ['서희', '선호', '광득', '유진', '민준', '서연', '하준', '지우', '도윤', '수빈', '예준', '하은'];
+    if (typeof makePerson === 'function') {
+      for (let i = 0; i < 16; i++) {
+        const p = makePerson(typeof randomPersonOpts === 'function' ? randomPersonOpts() : {});
+        W.group.add(p.g);
+        const ang = (i / 16) * Math.PI * 2, rad = i % 2 ? 12 + (i % 3) * 3 : 33 + (i % 3) * 4;
+        skyPeds.push({
+          person: p, name: sNames[i % sNames.length],
+          ang, rad, dir: i % 2 ? 1 : -1, spd: 0.08 + (i % 4) * 0.02,
+          pos: new THREE.Vector3(cx + Math.cos(ang) * rad, SKY_Y, cz + Math.sin(ang) * rad),
+        });
+      }
+    }
+    W.skyPeds = skyPeds;
+
+    // 7. 반짝 도시 공원 → 하늘 도시로 올라가는 하늘빛 엘리베이터 빔 (걸어서도 올라갈 수 있게!)
     const liftX = cx - 10, liftZ = cz - 10;
     const liftM = new THREE.MeshBasicMaterial({ color: 0x5be7ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
     const liftBeam = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(2.4, 3.2, SKY_Y + 4, 16, 1, true)), liftM);
@@ -118,12 +162,41 @@
     W.group.add(liftBeam, liftPad);
     W.skyLift = { x: liftX, z: liftZ };
 
-    W.anim.push(() => {
+    const loopLen = rdR * 8;
+    const loopPos = (s) => {
+      s = ((s % loopLen) + loopLen) % loopLen;
+      const side = rdR * 2;
+      if (s < side) return [cx - rdR + s, cz - rdR, Math.PI / 2];
+      s -= side;
+      if (s < side) return [cx + rdR, cz - rdR + s, 0];
+      s -= side;
+      if (s < side) return [cx + rdR - s, cz + rdR, -Math.PI / 2];
+      s -= side;
+      return [cx - rdR, cz + rdR - s, Math.PI];
+    };
+
+    W.anim.push(dt => {
       const t = performance.now() / 1000;
       for (const b of balloons) b.bg.position.y = b.baseY + Math.sin(t * 1.1 + b.ph) * 2.4;
       edgeM.opacity = 0.5 + Math.sin(t * 3.5) * 0.22;
       liftM.opacity = 0.22 + Math.sin(t * 3.0) * 0.1;
       liftBeam.rotation.y = t * 0.8;
+      for (const sc of skyCars) {
+        sc.s = (sc.s + sc.spd * dt) % loopLen;
+        const [x, z, hd] = loopPos(sc.s);
+        sc.v.g.position.set(x, SKY_Y + 0.08, z);
+        sc.v.g.rotation.y = hd;
+      }
+      for (const sp of skyPeds) {
+        sp.ang += sp.dir * sp.spd * dt;
+        const nx = cx + Math.cos(sp.ang) * sp.rad, nz = cz + Math.sin(sp.ang) * sp.rad;
+        const hd = Math.atan2(nx - sp.pos.x, nz - sp.pos.z);
+        sp.pos.set(nx, SKY_Y, nz);
+        sp.person.g.position.copy(sp.pos);
+        sp.person.g.rotation.y = hd;
+        sp.person.phase = (sp.person.phase || 0) + dt * 5.5;
+        if (typeof pose === 'function') pose(sp.person, 'walk', 1, t);
+      }
     });
   }
 

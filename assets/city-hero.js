@@ -17,7 +17,7 @@ const HEROES = {
   bubble: { icon: '🫧', name: '비눗방울맨', power: '비눗방울을 마음대로 만들어요', pow: ['🫧', '비눗방울'] },
 };
 const heroType = () => { const h = (typeof P !== 'undefined' && P.tempHero) || curAvatar().hero; return HEROES[h] ? h : 'super'; };
-const isFlyHero = t => t === 'super' || t === 'iron';
+const isFlyHero = t => t === 'super' || t === 'iron' || t === 'alien';
 function heroLookFor(type, a) {
   const L = {
     super: { outfit: 'longtee', shirt: '#2f5bea', pattern: 'plain', print: 'hero', bottom: 'pants', pants: '#2f5bea', shoeType: 'boots', shoes: '#e8384f', acc: 'none' },

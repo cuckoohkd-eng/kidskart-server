@@ -356,10 +356,11 @@ function updateNpcTags() {
   }
   const ref = P.mode === 'drive' && P.vehicle ? P.vehicle.pos : P.pos;
   const near = [];
-  for (const ped of world.peds) {
+  const list = world.skyPeds ? world.peds.concat(world.skyPeds) : world.peds;
+  for (const ped of list) {
     if (!ped.name || !ped.person || !ped.person.g.visible) continue;
     const dx = ped.pos.x - ref.x, dz = ped.pos.z - ref.z, d2 = dx * dx + dz * dz;
-    if (d2 < 784 && !bubbles.some(b => b.target === ped)) near.push([d2, ped]);
+    if (d2 < 784 && Math.abs(ped.pos.y - ref.y) < 18 && !bubbles.some(b => b.target === ped)) near.push([d2, ped]);
   }
   near.sort((a, b) => a[0] - b[0]);
   const maxTags = Math.min(18, near.length);
