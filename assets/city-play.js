@@ -378,6 +378,9 @@ $('sheetX').addEventListener('click', () => { Snd.click(); closeSheet(); });
 // ---------- 행동 ----------
 let interact = null;
 function findInteract() {
+  if (window.__duel && window.__duel.D && window.__duel.D.active) {
+    return window.__duel.D.kind === 'hammer' ? { type: 'xw', icon: '🔨', label: '뽕망치 치기!', fn: window.__duel.swingHammer } : null;
+  }
   const wu = wonUrgent();
   if (wu) return wu;
   if (P.mode === 'dinoride') return { type: 'xw', icon: '🦕', label: '내리기', fn: () => { P.mode = 'walk'; P.pos.x += 5; P.pos.y = groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); uiKey = ''; } };

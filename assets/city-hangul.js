@@ -419,11 +419,7 @@ function koTick(dt) {
   if (KO.cardsW !== world) koCardsBuild();
   if (!playing) return;
   koCardsTick(dt);
-  if (KO.open || !KS.every) return;
-  const busy = blocked() || SPACE.busy || P.mode === 'elev' || P.mode === 'rocket' || P.mode === 'transform' || $('fade').classList.contains('on') || (typeof Arcade !== 'undefined' && Arcade.isOpen && Arcade.isOpen());
-  if (busy) return;
-  KO.acc += dt;
-  if (KO.acc >= KS.every * 60) { KO.acc = 0; koQuiz(false); }
+  // 게임 중에는 퀴즈가 자동으로 뜨지 않도록 비활성화 (메뉴 '한글 공부'에서는 언제든 가능)
 }
 // 이어 붙이기
 {
