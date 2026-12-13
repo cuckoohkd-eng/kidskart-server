@@ -125,7 +125,10 @@ function buildPeerPerson(pr) {
   const p = makePerson(pr.hero ? heroLookFor(ht, look) : look);
   const cape = new THREE.Mesh(PG.cape, mat('#e8384f', { side: THREE.DoubleSide }));
   cape.position.set(0, 0.36, -0.26); cape.visible = pr.hero && ht === 'super'; p.b.add(cape); p.cape = cape;
-  if (pr.hero) heroExtras(p, ht);
+  if (pr.hero) {
+    heroExtras(p, ht);
+    if (window.__addHero3Suit) window.__addHero3Suit(p, ht, true);
+  }
   p.g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   if (pr.hero && ht === 'ghost') ghostify(p, 0.18);
   p.g.visible = false; scene.add(p.g);
@@ -187,7 +190,7 @@ window.onNet = s => {
 function onNetMsg(d, from, raw) {
   const host = NET.role === 'host';
   // 방장은 친구가 보낸 걸 다른 친구들에게 전해 줘요 (보낸 사람 번호를 붙여서)
-  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'duel', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
+  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'duel', 'hfx', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
   switch (d.t) {
     case 'hi': {
       if (!host) {
@@ -197,7 +200,8 @@ function onNetMsg(d, from, raw) {
             ex.name = String(d.name || ex.name).slice(0, 12);
             if (d.look && JSON.stringify(d.look) !== JSON.stringify(ex.look)) { ex.look = d.look; buildPeerPerson(ex); }
           } else {
-            makePeer(d.id, d.name, d.look);
+            const np = makePeer(d.id, d.name, d.look);
+            toast(`📶 ${np.name}(이)가 같이 놀러 왔어요! 👋`); Snd.bell();
           }
         }
         break;
@@ -223,10 +227,16 @@ function onNetMsg(d, from, raw) {
     case 'game': case 'gs': case 'gb': case 'gh': case 'gf': case 'gend': if (d.id !== NET.myId) gameNet(d, NET.peers.get(d.id)); break;
     case 'xg': if (d.id !== NET.myId) giftNet(d); break;
     case 'home': { const pr = NET.peers.get(d.id); if (pr && d.id !== NET.myId) { pr.home = d; netApplyHomes(); } break; }
-    case 'welcome': NET.myId = d.id; setTimeout(netHome, 300); setTimeout(blkSendAll, 600); toast('📶 친구랑 연결됐어요! 같은 곳에 가면 서로 보여요'); Snd.bell(); netChip(); break;
+    case 'hfx': { if (d.id !== NET.myId && d.w === myPlace() && window.__onRemoteHeroFx) window.__onRemoteHeroFx(d); break; }
+    case 'welcome': {
+      NET.myId = d.id; NET.lastRx = netNow();
+      setTimeout(netHome, 300); setTimeout(blkSendAll, 600);
+      if (!NET._welcomed) { NET._welcomed = true; toast('🌐 온라인 서버에 연결됐어요! 친구가 오면 알려드릴게요'); }
+      netChip(); break;
+    }
     case 'look': { const pr = NET.peers.get(d.id); if (pr) { pr.look = d.look || {}; pr.name = String(d.name || pr.name).slice(0, 12); buildPeerPerson(pr); } break; }
     case 'bye': { const pr = NET.peers.get(d.id); if (pr) toast(`👋 ${pr.name}(이)가 나갔어요`); dropPeer(d.id); netChip(); break; }
-    case 'pong': break;
+    case 'pong': NET.lastRx = netNow(); break;
     case 'needhi': {
       if (!d.to || d.to === NET.myId) netSend({ t: 'hi', id: NET.myId, name: myName(), look: myLook() });
       break;

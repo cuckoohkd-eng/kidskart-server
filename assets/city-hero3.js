@@ -41,11 +41,11 @@
   }
 
   // ---------- 2. 입체 슈트 파츠 + UFO 우주선 ----------
-  function addHero3Suit(p, t) {
+  function addHero3Suit(p, t, force) {
     if (!p || !p.b) return;
     const old = p.g.getObjectByName('hero3Suit');
     if (old) old.parent.remove(old);
-    if (!P.hero || !HERO3_LOOKS[t]) return;
+    if ((!force && !P.hero) || !HERO3_LOOKS[t]) return;
 
     const sg = new THREE.Group();
     sg.name = 'hero3Suit';
@@ -121,6 +121,7 @@
     }
     p.g.add(sg);
   }
+  window.__addHero3Suit = addHero3Suit;
 
   if (typeof setSuit === 'function') {
     const _ss = setSuit;
@@ -173,14 +174,13 @@
   let flameDash = null;
 
   // 3번: 무지개맨 - 10배 긴(약 28m) 둥글고 거대한 무지개 아치 다리!
-  function spawnGiantRainbow() {
+  function spawnRainbowAt(baseX, baseY, baseZ, heading, silent) {
     const xw = SPACE.mode && XW[SPACE.mode];
-    if (INT.active || (SPACE.mode && !xw)) { say(P, '여기는 다리가 안 만들어져요 🌈', 1.4); return; }
+    if (INT.active || (SPACE.mode && !xw)) { if (!silent) say(P, '여기는 다리가 안 만들어져요 🌈', 1.4); return false; }
     const here = xw || world;
-    const fx = Math.sin(P.heading), fz = Math.cos(P.heading);
+    const fx = Math.sin(heading), fz = Math.cos(heading);
     const cols = [0xff595e, 0xff924c, 0xffca3a, 0x8ac926, 0x1982c4, 0x9b5de5];
     const segs = 14, totalLen = 28, segLen = totalLen / segs, archH = 6.5;
-    const baseX = P.pos.x, baseY = P.pos.y, baseZ = P.pos.z;
     const grp = new THREE.Group();
     const roofs = [];
 
@@ -202,7 +202,7 @@
       });
       segG.position.set(sx, sy - 0.16, sz);
       segG.rotation.order = 'YXZ';
-      segG.rotation.y = P.heading;
+      segG.rotation.y = heading;
       segG.rotation.x = -slope;
       grp.add(segG);
 
@@ -224,15 +224,17 @@
     Snd.pop(); Snd.ding();
     spawnShockRing(baseX + fx * 3, baseY + 0.3, baseZ + fz * 3, 0xffd23f, 8, 0.6);
     PS.burst(baseX + fx * 6, baseY + 2, baseZ + fz * 6, 45, ['#ff595e', '#ffca3a', '#1982c4', '#ffffff'], 6);
-    say(P, '거대한 둥근 무지개 다리 완성! 🌈', 1.5);
+    if (!silent) say(P, '거대한 둥근 무지개 다리 완성! 🌈', 1.5);
+    return true;
+  }
+  function spawnGiantRainbow() {
+    if (spawnRainbowAt(P.pos.x, P.pos.y, P.pos.z, P.heading, false) && typeof netSend === 'function' && typeof myPlace === 'function') {
+      netSend({ t: 'hfx', k: 'rainbow', x: P.pos.x, y: P.pos.y, z: P.pos.z, h: P.heading, w: myPlace() });
+    }
   }
 
   // 6번: 사탕맨 - 밟으면 정말 높이(약 50m) 튀어 오르는 젤리 트램펄린!
-  function spawnCandyJelly() {
-    if (INT.active) { say(P, '집 밖에서 써 봐요! 🍭', 1.3); return; }
-    const x = P.pos.x + Math.sin(P.heading) * 2.0, z = P.pos.z + Math.cos(P.heading) * 2.0;
-    const y = groundAt(x, z, P.pos.y + 1);
-    const col = pick([0xff6fae, 0x5be7ff, 0xffd23f, 0x7dff9a]);
+  function spawnCandyAt(x, y, z, col, silent) {
     const grp = new THREE.Group();
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.9, 2.2, 0.65, 22),
@@ -251,7 +253,17 @@
     Snd.boing();
     spawnShockRing(x, y + 0.35, z, col, 7, 0.55);
     PS.burst(x, y + 0.6, z, 40, ['#ff6fae', '#ffd23f', '#72efdd', '#ffffff'], 6);
-    say(P, '초강력 젤리 트램펄린! 밟아 봐요! 🍭', 1.4);
+    if (!silent) say(P, '초강력 젤리 트램펄린! 밟아 봐요! 🍭', 1.4);
+  }
+  function spawnCandyJelly() {
+    if (INT.active) { say(P, '집 밖에서 써 봐요! 🍭', 1.3); return; }
+    const x = P.pos.x + Math.sin(P.heading) * 2.0, z = P.pos.z + Math.cos(P.heading) * 2.0;
+    const y = groundAt(x, z, P.pos.y + 1);
+    const col = pick([0xff6fae, 0x5be7ff, 0xffd23f, 0x7dff9a]);
+    spawnCandyAt(x, y, z, col, false);
+    if (typeof netSend === 'function' && typeof myPlace === 'function') {
+      netSend({ t: 'hfx', k: 'candy', x, y, z, col, w: myPlace() });
+    }
   }
 
   // ---------- 4. heroPower 확장 ----------
@@ -344,8 +356,36 @@
       } else {
         _hp();
       }
+      if (t !== 'rainbow' && t !== 'candy' && typeof netSend === 'function' && typeof myPlace === 'function') {
+        netSend({ t: 'hfx', k: t, x: P.pos.x, y: P.pos.y, z: P.pos.z, h: P.heading, w: myPlace() });
+      }
     };
   }
+
+  // 상대방 히어로 스킬 & 이펙트 동기화 수신
+  window.__onRemoteHeroFx = function (d) {
+    if (!d) return;
+    if (d.k === 'rainbow') spawnRainbowAt(d.x, d.y, d.z, d.h || 0, true);
+    else if (d.k === 'candy') spawnCandyAt(d.x, d.y, d.z, d.col || 0xff6fae, true);
+    else if (d.k === 'flame') {
+      spawnShockRing(d.x, d.y + 0.4, d.z, 0xff5a1f, 10, 0.6);
+      PS.burst(d.x, d.y + 0.9, d.z, 45, ['#ff3b1f', '#ffd23f', '#ffffff'], 7);
+    } else if (d.k === 'magnet') {
+      spawnForwardBeam(d.x, d.y + 1.1, d.z, d.h || 0, 0x3d9bff, 22);
+      spawnForwardBeam(d.x, d.y + 1.1, d.z, d.h || 0, 0xe8384f, 14);
+    } else if (d.k === 'dino') {
+      spawnShockRing(d.x, d.y + 0.3, d.z, 0x34c759, 20, 0.85);
+      PS.burst(d.x, d.y + 1, d.z, 50, ['#34c759', '#ffd23f', '#ffffff'], 8);
+    } else if (d.k === 'time') {
+      spawnBeamDome(d.x, d.y, d.z, 0x5be7ff, 7, 10, 1.4);
+      spawnShockRing(d.x, d.y + 0.5, d.z, 0xffd23f, 16, 0.85);
+    } else if (d.k === 'alien') {
+      spawnBeamDome(d.x, Math.max(0, d.y - 10), d.z, 0x7dff9a, 5.5, 16, 1.6);
+      spawnShockRing(d.x, d.y + 0.4, d.z, 0x00f5d4, 14, 0.75);
+    } else {
+      PS.burst(d.x, d.y + 1.2, d.z, 45, ['#ffd23f', '#5be7ff', '#ff6fae', '#ffffff'], 7);
+    }
+  };
 
   // ---------- 5. 매 프레임 업데이트 ----------
   if (typeof heroTick === 'function') {
