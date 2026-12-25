@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="꼬마 시티 탐험">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <title>꼬마 시티 탐험</title>
 <style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -367,5 +369,6 @@ body.play #menu{display:none}
 <script src="city-cities2.js"></script>
 <script src="city-upgrade.js"></script>
 <script src="scrollhint.js"></script>
+<script>if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
