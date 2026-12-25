@@ -282,6 +282,7 @@
 
   // 이모트 상태 및 HUD/생성기 버튼
   let emoteKind = '', emoteUntil = 0;
+  window.__myEmote = () => emoteUntil > performance.now() ? emoteKind : '';
   const EMOTES = ['dance', 'cheer', 'wave'];
   let emoteIdx = 0;
 

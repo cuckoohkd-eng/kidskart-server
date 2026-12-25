@@ -190,4 +190,54 @@
       }
     };
   }
+
+  // 원격 친구의 도플갱어(분신) 동기화
+  window.__myDoppelState = () => DP.clones.length ? [DP.clones.length, DP.playMode] : null;
+  window.__syncPeerDoppel = (pr, dt, show) => {
+    const info = show && Array.isArray(pr.dop) ? pr.dop : null;
+    const n = info ? Math.min(3, info[0] | 0) : 0;
+    const mode = info ? info[1] : 'follow';
+    if (!pr._dops) pr._dops = [];
+    if (n === 0 || pr._dopKey !== (pr.builtHero + '|' + n + '|' + mode)) {
+      for (const d of pr._dops) { if (d.person && d.person.g && d.person.g.parent) d.person.g.parent.remove(d.person.g); }
+      pr._dops = [];
+      pr._dopKey = pr.builtHero + '|' + n + '|' + mode;
+      for (let i = 0; i < n; i++) {
+        const look = Object.assign({}, LOOK_DEFAULT, pr.look, { scale: 1 });
+        const ht = HEROES[pr.ht] ? pr.ht : 'super';
+        const p = makePerson(pr.hero ? heroLookFor(ht, look) : look);
+        if (pr.hero) {
+          if (typeof heroExtras === 'function') heroExtras(p, ht);
+          if (window.__addHero3Suit) window.__addHero3Suit(p, ht, true);
+        }
+        scene.add(p.g);
+        pr._dops.push({ person: p, pos: pr.pos.clone(), heading: pr.heading, slot: i });
+      }
+    }
+    const tNow = performance.now() / 1000;
+    for (let i = 0; i < pr._dops.length; i++) {
+      const d = pr._dops[i];
+      d.person.g.visible = show;
+      if (!show) continue;
+      const spread = (i - (n - 1) / 2) * 1.5;
+      const back = mode === 'chase' ? -3.2 : (2.5 + Math.abs(i - (n - 1) / 2) * 0.7);
+      const fx = Math.sin(pr.heading), fz = Math.cos(pr.heading);
+      const tx = pr.pos.x - fx * back + fz * spread;
+      const tz = pr.pos.z - fz * back - fx * spread;
+      const bx = d.pos.x, bz = d.pos.z;
+      d.pos.x = damp(d.pos.x, tx, 6.5, dt);
+      d.pos.z = damp(d.pos.z, tz, 6.5, dt);
+      d.pos.y = damp(d.pos.y, pr.pos.y, 8.5, dt);
+      const spd = Math.hypot(d.pos.x - bx, d.pos.z - bz) / Math.max(dt, 1e-3);
+      d.heading = angDamp(d.heading, spd > 0.6 ? Math.atan2(d.pos.x - bx, d.pos.z - bz) : pr.heading, 10, dt);
+      d.person.g.position.copy(d.pos);
+      d.person.g.rotation.y = d.heading;
+      d.person.g.scale.setScalar(pr.sc || 1);
+      d.person.phase = (d.person.phase || 0) + dt * (3 + Math.min(spd, 10));
+      if (pr.mode === 'fly') pose(d.person, 'fly', 1, tNow);
+      else if (spd > 5.5) pose(d.person, 'run', 1, tNow);
+      else if (spd > 0.5) pose(d.person, 'walk', Math.min(1, spd / 4), tNow);
+      else pose(d.person, 'idle', 1, tNow);
+    }
+  };
 })();

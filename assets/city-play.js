@@ -316,13 +316,16 @@ function distToVehicle(x, z, v) {
 
 // ---------- 말풍선, 이름표, 알림 ----------
 const bubbles = [];
-function say(target, text, dur = 2.2) {
+function say(target, text, dur = 2.2, remote) {
   let b = bubbles.find(q => q.target === target);
   if (!b) {
     const el = document.createElement('div'); el.className = 'bub'; $('bubbles').appendChild(el);
     b = { el, target, t: 0 }; bubbles.push(b);
   }
   b.el.textContent = text; b.t = dur; b.dur = dur;
+  if (!remote && typeof P !== 'undefined' && target === P && typeof netSend === 'function' && typeof myPlace === 'function') {
+    netSend({ t: 'say', txt: String(text).slice(0, 48), w: myPlace() });
+  }
 }
 const _bp = new THREE.Vector3();
 function placeOver(el, x, y, z, scale = 1) {

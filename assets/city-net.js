@@ -136,6 +136,7 @@ function buildPeerPerson(pr) {
 }
 function dropPeer(id) {
   const pr = NET.peers.get(id); if (!pr) return;
+  if (pr._dops) { for (const d of pr._dops) if (d.person && d.person.g && d.person.g.parent) d.person.g.parent.remove(d.person.g); pr._dops = []; }
   if (pr.pet) scene.remove(pr.pet.g);
   if (pr.homeDoor) { delete pr.homeDoor.homeOf; }
   if (pr.homeSign) { pr.homeSign.parent && pr.homeSign.parent.remove(pr.homeSign); }
@@ -253,7 +254,7 @@ window.onNet = s => {
 function onNetMsg(d, from, raw) {
   const host = NET.role === 'host';
   // 방장은 친구가 보낸 걸 다른 친구들에게 전해 줘요 (보낸 사람 번호를 붙여서)
-  if (host) { d.id = from; if (['st', 'trip', 'wave', 'look', 'needhi', 'duel', 'hfx', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
+  if (host) { d.id = from; if (['st', 'trip', 'wave', 'say', 'look', 'needhi', 'duel', 'hfx', 'home', 'homelike', 'game', 'gs', 'gb', 'gh', 'gf', 'gend', 'job', 'jp', 'bk', 'bkall', 'adv', 'dd', 'paint', 'pb', 'pt', 'pthief', 'cs', 'cr', 'rs', 'mus', 'pot', 'wg', 'toysw', 'xg'].includes(d.t)) NET.b.sendExcept(from, JSON.stringify(d)); }
   switch (d.t) {
     case 'hi': {
       if (!host) {
@@ -291,6 +292,7 @@ function onNetMsg(d, from, raw) {
     case 'xg': if (d.id !== NET.myId) giftNet(d); break;
     case 'home': { const pr = NET.peers.get(d.id); if (pr && d.id !== NET.myId) { pr.home = d; netApplyHomes(); } break; }
     case 'hfx': { if (d.id !== NET.myId && d.w === myPlace() && window.__onRemoteHeroFx) window.__onRemoteHeroFx(d); break; }
+    case 'say': { const pr = NET.peers.get(d.id); if (pr && d.id !== NET.myId && d.w === myPlace() && typeof say === 'function') say(pr, String(d.txt || ''), 2.2, true); break; }
     case 'welcome': {
       NET.myId = d.id; NET.lastRx = netNow();
       setTimeout(netHome, 300); setTimeout(blkSendAll, 600);
@@ -322,6 +324,8 @@ function onNetMsg(d, from, raw) {
       if (pk !== pr.petKey) { pr.petKey = pk; if (pr.pet) scene.remove(pr.pet.g); pr.pet = PET_TYPES[d.pet && d.pet[0]] ? makePet(d.pet[0], String(d.pet[1]).slice(0, 10)) : null; }
       const hero = !!d.hero, ht = String(d.ht || 'super');
       if (hero + ht !== pr.builtHero) { pr.hero = hero; pr.ht = ht; buildPeerPerson(pr); }
+      pr.emo = typeof d.emo === 'string' ? d.emo : '';
+      pr.dop = Array.isArray(d.dop) ? d.dop : null;
       break;
     }
     case 'trip': {
@@ -395,6 +399,8 @@ function netTick(dt) {
       p = [wp.x, wp.y, wp.z];
     } else p = [P.pos.x, P.pos.y, P.pos.z];
     netSend({ t: 'st', id: NET.myId, p: p.map(v => Math.round(v * 100) / 100), h: Math.round(P.heading * 100) / 100, m: P.mode, w: myPlace(), hero: P.hero, ht: heroType(), sc: Math.round(P.scale * 100) / 100, pet: PET.me ? [PET.me.kind, PET.me.name] : null,
+      emo: window.__myEmote ? window.__myEmote() : '',
+      dop: window.__myDoppelState ? window.__myDoppelState() : null,
       v: P.mode === 'drive' && P.vehicle ? [P.vehicle.type, P.vehicle.col || null, Math.round(P.vehicle.heading * 100) / 100, Math.round(P.vehicle.v * 10) / 10] : null,
       tr: P.mode === 'train' ? [Math.round(TR.s * 10) / 10, Math.round(TR.v * 10) / 10] : null });
   }
@@ -405,6 +411,7 @@ function netTick(dt) {
     g.visible = show;
     sketchPeerTick(pr, dt, show);
     if (pr.pet) { if (show) petFollow(pr.pet, pr.pos, pr.heading, pr.mode, pr.place, pr.sc, dt); else pr.pet.g.visible = false; }
+    if (window.__syncPeerDoppel) window.__syncPeerDoppel(pr, dt, show);
     if (!show) { pr.tag.style.display = 'none'; peerRide(pr, dt, false); continue; }
     // 숨바꼭질 술래에게는 숨은 친구가 더 흐릿하게
     const before = pr.pos.clone();
@@ -415,14 +422,26 @@ function netTick(dt) {
     if (tv) { g.position.copy(tv.pos); g.scale.setScalar(tv.sc); }
     const p = pr.person; p.phase += dt * (3 + Math.min(pr.speed, 10));
     if (peerRide(pr, dt, true)) { /* 탈것에 앉아 있어요 */ }
+    else if (pr.emo) { pose(p, pr.emo, 1, time); }
     else if (pr.waveT > 0) { pr.waveT -= dt; pose(p, 'wave', 1, time); }
-    else if (pr.mode === 'fly' || pr.mode === 'zip') pose(p, pr.speed > 3 ? 'fly' : 'hover', 1, time);
+    else if (pr.mode === 'fly' || pr.mode === 'zip') {
+      if (pr.hero && pr.ht === 'alien') { p.b.rotation.x = 0; pose(p, 'sit', 1, time); }
+      else pose(p, pr.speed > 3 ? 'fly' : 'hover', 1, time);
+    }
     else if (pr.mode === 'dive') { pose(p, 'swim', 1, time); p.b.position.y = 0.6; }
     else if (['rest', 'drive', 'sled', 'cloud', 'coaster', 'dinoride', 'train', 'hslide', 'swing', 'seesaw', 'ride', 'drawride'].includes(pr.mode)) pose(p, 'sit', 1, time);
     else if (pr.mode === 'lsurf') { pose(p, 'walk', 0.2, time); p.armL.rotation.z = 1.2; p.armR.rotation.z = -1.2; }
     else if (pr.mode === 'rocket') g.visible = false;
     else if (pr.speed > 0.4) pose(p, pr.speed > 6 ? 'run' : 'walk', Math.min(1, pr.speed / 4));
     else pose(p, 'idle', 1, time);
+    if (p.g) {
+      const sp = p.g.getObjectByName('h3Spin'); if (sp) sp.rotation.z += dt * 3.5;
+      const ufo = p.g.getObjectByName('h3Ufo'); if (ufo) ufo.rotation.y += dt * 2.5;
+    }
+    if (pr.hero && pr.speed > 0.4 && typeof PS !== 'undefined' && Math.random() < dt * 14) {
+      if (pr.ht === 'flame') PS.emit(pr.pos.x, pr.pos.y + 0.25, pr.pos.z, 0, 1.6, 0, 0.5, pick(['#ff4f2b', '#ffd23f']));
+      else if (pr.ht === 'rainbow') PS.emit(pr.pos.x, pr.pos.y + 0.35, pr.pos.z, 0, 1.2, 0, 0.5, pick(['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#9b5de5']));
+    }
     pr.tag.textContent = pr.name;
     placeOver(pr.tag, pr.pos.x, pr.pos.y + 2.25 * pr.sc, pr.pos.z);
     if (bubbles.some(b => b.target === pr)) pr.tag.style.display = 'none';
