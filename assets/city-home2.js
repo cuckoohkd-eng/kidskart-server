@@ -8,7 +8,7 @@
 //  [  베란다     ]
 const HP_X = { a: -11.2, b: -8.2, d: -5.3, e: 1.0, e2: 1.9, f: 4.0, g: 6.6, h: 8.5, i: 11.2 };
 const HP_Z = { A: -7.2, B: -4.8, C: -3.8, D: -2.5, E: -0.6, E2: -0.4, F2: 1.5, G: 5.1, H: 7.3 };
-const HS = 3.2; // 3.2 x 3.2 = 약 10.2배 넓이 대저택!
+const HOME_S = 3.2; // 3.2 x 3.2 = 약 10.2배 넓이 대저택!
 const HPH = 4.6;
 // [아이디, 이름, 바닥, x0, x1, z0, z1]
 const HP_ROOMS = (() => {
@@ -37,7 +37,7 @@ function hpWalls(R, col) {
   const T = 0.2;
   const nearDoor = (x, z, ax) => HP_DOORS.some(([dx, dz, w, a]) => a === ax && Math.abs((a === 'v' ? x - dx : z - dz)) < 0.16 && Math.abs((a === 'v' ? z - dz : x - dx)) < w / 2);
   const put = (x0, x1, z0, z1) => {
-    const sx0 = x0 * HS, sx1 = x1 * HS, sz0 = z0 * HS, sz1 = z1 * HS;
+    const sx0 = x0 * HOME_S, sx1 = x1 * HOME_S, sz0 = z0 * HOME_S, sz1 = z1 * HOME_S;
     const w = sx1 - sx0, d = sz1 - sz0;
     R.wall.add(G.box, M(IO.x + (sx0 + sx1) / 2, HPH / 2, IO.z + (sz0 + sz1) / 2, w, HPH, d), col, wallUV(w, HPH, d));
     iCol(IO.x + sx0, IO.x + sx1, IO.z + sz0, IO.z + sz1, 0, HPH);
@@ -64,13 +64,13 @@ function hpWalls(R, col) {
   }
   // 문 위쪽 벽 (문틀)
   for (const [dx, dz, w, a] of HP_DOORS) {
-    const sw = w * HS;
-    if (a === 'v') R.wall.add(G.box, M(IO.x + dx * HS, 2.55 + (HPH - 2.55) / 2, IO.z + dz * HS, T, HPH - 2.55, sw), col, wallUV(T, HPH - 2.55, sw));
-    else R.wall.add(G.box, M(IO.x + dx * HS, 2.55 + (HPH - 2.55) / 2, IO.z + dz * HS, sw, HPH - 2.55, T), col, wallUV(sw, HPH - 2.55, T));
+    const sw = w * HOME_S;
+    if (a === 'v') R.wall.add(G.box, M(IO.x + dx * HOME_S, 2.55 + (HPH - 2.55) / 2, IO.z + dz * HOME_S, T, HPH - 2.55, sw), col, wallUV(T, HPH - 2.55, sw));
+    else R.wall.add(G.box, M(IO.x + dx * HOME_S, 2.55 + (HPH - 2.55) / 2, IO.z + dz * HOME_S, sw, HPH - 2.55, T), col, wallUV(sw, HPH - 2.55, T));
   }
 }
 function hpFloor(R, kind, deco, x0, x1, z0, z1) {
-  x0 *= HS; x1 *= HS; z0 *= HS; z1 *= HS;
+  x0 *= HOME_S; x1 *= HOME_S; z0 *= HOME_S; z1 *= HOME_S;
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const tiles = (c1, c2, s) => { s *= 2.2; for (let x = x0; x < x1 - 0.01; x += s) for (let z = z0; z < z1 - 0.01; z += s) { const ww = Math.min(s, x1 - x), dd = Math.min(s, z1 - z); R.solid.add(G.box, M(IO.x + x + ww / 2, -0.1, IO.z + z + dd / 2, ww, 0.2, dd), C((Math.round((x - x0) / s) + Math.round((z - z0) / s)) % 2 ? c1 : c2)); } };
   if (kind === 'tile') tiles('#c9ccd6', '#e4e6ee', 0.8);
@@ -325,21 +325,21 @@ function openParentTv(list) {
 }
 function homePlan(R, door, deco, owner, mine) {
   const y = 0, h = Object.assign({}, HOME_DEFAULT, deco || {}), { a, d, g, i } = HP_X, { A, C: Cz, F2, H } = HP_Z;
-  const mF = (RR, x, yy, z, w, hh, dd, col, colOn) => F(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col, colOn);
-  const mFG = (RR, x, yy, z, w, hh, dd, col) => FG(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col);
-  const mFC = (RR, x, yy, z, r, hh, col) => FC(RR, x * HS, yy, z * HS, r * 1.4, hh * 1.1, col);
-  const mFB = (RR, x, yy, z, r, col) => FB(RR, x * HS, yy, z * HS, r * 1.4, col);
-  const mWIN = (RR, x, z, ax, len) => WIN(RR, x * HS, z * HS, ax, len * HS);
-  const mItem = (x, z, yy, ic, lb, fn, r) => addItem(x * HS, z * HS, yy, ic, lb, fn, (r || 1.3) * 1.4);
-  const mNpc = (x, z, yy, hd, lk, line, poseK) => addNpc(x * HS, z * HS, yy, hd, lk, line, poseK);
-  const mPot = (RR, x, yy, z, sc) => plantPot(RR, x * HS, yy, z * HS, sc * 1.3);
-  const mBed = (RR, bx, bz, hh, yy) => hpBed(RR, bx * HS, bz * HS, hh, yy);
-  const mToy = (RR, tx, tz, hh, yy) => hpToy(RR, tx * HS, tz * HS, hh, yy);
-  const mRest = (k, wx, yy, wz, hd) => restAt(k, IO.x + (wx - IO.x) * HS, yy, IO.z + (wz - IO.z) * HS, hd);
+  const mF = (RR, x, yy, z, w, hh, dd, col, colOn) => F(RR, x * HOME_S, yy, z * HOME_S, w * 1.4, hh * 1.1, dd * 1.4, col, colOn);
+  const mFG = (RR, x, yy, z, w, hh, dd, col) => FG(RR, x * HOME_S, yy, z * HOME_S, w * 1.4, hh * 1.1, dd * 1.4, col);
+  const mFC = (RR, x, yy, z, r, hh, col) => FC(RR, x * HOME_S, yy, z * HOME_S, r * 1.4, hh * 1.1, col);
+  const mFB = (RR, x, yy, z, r, col) => FB(RR, x * HOME_S, yy, z * HOME_S, r * 1.4, col);
+  const mWIN = (RR, x, z, ax, len) => WIN(RR, x * HOME_S, z * HOME_S, ax, len * HOME_S);
+  const mItem = (x, z, yy, ic, lb, fn, r) => addItem(x * HOME_S, z * HOME_S, yy, ic, lb, fn, (r || 1.3) * 1.4);
+  const mNpc = (x, z, yy, hd, lk, line, poseK) => addNpc(x * HOME_S, z * HOME_S, yy, hd, lk, line, poseK);
+  const mPot = (RR, x, yy, z, sc) => plantPot(RR, x * HOME_S, yy, z * HOME_S, sc * 1.3);
+  const mBed = (RR, bx, bz, hh, yy) => hpBed(RR, bx * HOME_S, bz * HOME_S, hh, yy);
+  const mToy = (RR, tx, tz, hh, yy) => hpToy(RR, tx * HOME_S, tz * HOME_S, hh, yy);
+  const mRest = (k, wx, yy, wz, hd) => restAt(k, IO.x + (wx - IO.x) * HOME_S, yy, IO.z + (wz - IO.z) * HOME_S, hd);
   for (const r of HP_ROOMS) hpFloor(R, r[2], h.floor, r[3], r[4], r[5], r[6]);
   hpWalls(R, C(h.wall));
   // 천장 없이 위에서 내려다보는 인형의 집처럼 (평면도처럼 보여요)
-  const house = { x0: IO.x + a * HS - 6, x1: IO.x + i * HS + 6, z0: IO.z + A * HS - 6, z1: IO.z + H * HS + 6, y, h: 32 };
+  const house = { x0: IO.x + a * HOME_S - 6, x1: IO.x + i * HOME_S + 6, z0: IO.z + A * HOME_S - 6, z1: IO.z + H * HOME_S + 6, y, h: 32 };
   INT.rooms = HP_ROOMS.map(() => house);
   HOME2.cam = false;
   // 창문
@@ -348,7 +348,7 @@ function homePlan(R, door, deco, owner, mine) {
   mF(R, 6.4, y, Cz + 0.12, 1.3, 2.4, 0.08, '#8a5a3b'); mFG(R, 6.85, y + 1.2, Cz + 0.18, 0.1, 0.1, 0.05, '#ffd23f');
   mF(R, 7.9, y, -2.1, 0.5, 2.0, 1.4, '#c9a27a', true);
   mItem(6.4, Cz + 0.9, y, '🚪', '나가기', () => exitInterior(false), 1.3);
-  const ns = iMesh(new THREE.PlaneGeometry(3.4, 1.2), signMat(`⭐ ${owner}네 대저택`, '#ff6fae', '#ffffff')); ns.position.set(IO.x + 6.4 * HS, y + 3.2, IO.z + Cz * HS + 0.16);
+  const ns = iMesh(new THREE.PlaneGeometry(3.4, 1.2), signMat(`⭐ ${owner}네 대저택`, '#ff6fae', '#ffffff')); ns.position.set(IO.x + 6.4 * HOME_S, y + 3.2, IO.z + Cz * HOME_S + 0.16);
   // 🍳 부엌: ㄷ자 조리대
   const counter = (x, z, w, dd) => { mF(R, x, y, z, w, 0.88, dd, '#f4f6fb', true); mF(R, x, y + 0.88, z, w + 0.06, 0.06, dd + 0.06, '#9aa0ad'); };
   counter(-2.0, -6.75, 5.7, 0.8); counter(-4.4, -4.85, 0.9, 3.0); counter(-2.65, -3.4, 1.9, 0.8);
@@ -364,7 +364,7 @@ function homePlan(R, door, deco, owner, mine) {
   R.solid.add(G.cyl, M(IO.x - 1.6, y + 0.01, IO.z + 3.9, 4.2, 0.02, 3.4), C(h.rug));
   mF(R, -0.5, y, 3.9, 0.7, 0.42, 1.8, '#8a5a3b', true);
   mF(R, d + 0.35, y, 3.9, 0.5, 0.5, 2.6, '#5b3a29', true); mF(R, d + 0.2, y + 1.0, 3.9, 0.08, 1.45, 2.5, '#1b1f2a');
-  const tv = iMesh(new THREE.PlaneGeometry(3.2, 1.8), new THREE.MeshBasicMaterial({ color: '#2a2f45' })); tv.position.set(IO.x + (d + 0.26) * HS, y + 2.0, IO.z + 3.9 * HS); tv.rotation.y = Math.PI / 2;
+  const tv = iMesh(new THREE.PlaneGeometry(3.2, 1.8), new THREE.MeshBasicMaterial({ color: '#2a2f45' })); tv.position.set(IO.x + (d + 0.26) * HOME_S, y + 2.0, IO.z + 3.9 * HOME_S); tv.rotation.y = Math.PI / 2;
   INT.tv = { mesh: tv, on: false }; HOME2.tv = INT.tv;
   const tvToggle = () => {
     const miss = mine ? missingParents() : [];
@@ -433,7 +433,7 @@ function homePlan(R, door, deco, owner, mine) {
   got.slice(0, 12).forEach((k, n) => { const m = makeItemMesh(k); m.position.set(IO.x + i - 0.35, y + 0.72 + Math.floor(n / 4) * 0.6, IO.z + 3.25 + (n % 4) * 0.5); m.rotation.y = -Math.PI / 2; m.scale.setScalar(1.1); INT.group.add(m); INT.geos.push(m.geometry); });
   mItem(i - 1.3, 4.0, y, '🏆', '보물 장식장 보기', () => { say(P, got.length ? `보물이 ${got.length}개나 있어요! ✨` : '아직 비어 있어요. 선물을 받아 와요! 🎁', 2.2); Snd.bell(); }, 1.1);
   mF(R, 9.6, y + 1.9, F2 + 0.12, 1.9, 0.9, 0.04, '#c0834a');
-  const pic = iMesh(new THREE.PlaneGeometry(2.2, 0.8), signMat(h.pic, '#ffffff', '#000000')); pic.position.set(IO.x + 9.6 * HS, y + 2.6, IO.z + F2 * HS + 0.18);
+  const pic = iMesh(new THREE.PlaneGeometry(2.2, 0.8), signMat(h.pic, '#ffffff', '#000000')); pic.position.set(IO.x + 9.6 * HOME_S, y + 2.6, IO.z + F2 * HOME_S + 0.18);
   if (mine) mItem(8.9, 2.8, y, '🛠️', '내 방 꾸미기', homeMenu, 1.1);
   // 조명
   for (const r of HP_ROOMS) { if (r[4] - r[3] < 1.5 || r[6] - r[5] < 1.5) continue; mFG(R, (r[3] + r[4]) / 2, y + HPH - 0.06, (r[5] + r[6]) / 2, 0.7, 0.08, 0.7, '#fff6d6'); }
@@ -459,7 +459,7 @@ function homePlan(R, door, deco, owner, mine) {
   HOME2.rect = -1; HOME2.room = '';
   INT.anims.push(homePlanTick);
   const ent = HP_ROOMS.findIndex(r => r[0] === 'entry');
-  return { x: IO.x + 6.4 * HS, y, z: IO.z + Cz * HS + 2.2, h: 0, f: ent };
+  return { x: IO.x + 6.4 * HOME_S, y, z: IO.z + Cz * HOME_S + 2.2, h: 0, f: ent };
 }
 function hug(n, line) {
   n.waveT = 1.6; P.cheerT = 1.6; say(n, line, 2.4); Snd.tone(660, 0.2, 'sine', 0.1); Snd.tone(880, 0.3, 'sine', 0.1, 0, 0.2);
@@ -495,7 +495,7 @@ function homePlanTick() {
   if (!HOME2.cam) { HOME2.cam = true; cam.pitch = 0.92; cam.tDist = cam.dist = 14; if (HOME2.rect === HP_ROOMS.findIndex(r => r[0] === 'entry') || HOME2.rect < 0) cam.yaw = 0.5; }
   if (cam.pitch < 0.6) cam.pitch = 0.6;
   cam.tDist = clamp(cam.tDist, 5, 32);
-  const lx = (P.pos.x - IO.x) / HS, lz = (P.pos.z - IO.z) / HS, k = hpRectAt(lx, lz);
+  const lx = (P.pos.x - IO.x) / HOME_S, lz = (P.pos.z - IO.z) / HOME_S, k = hpRectAt(lx, lz);
   if (k >= 0 && k !== HOME2.rect) {
     HOME2.rect = k; INT.floor = k;
     const r = HP_ROOMS[k];
