@@ -51,12 +51,13 @@ const QUALITY_CFG = {
   high:   { label: '✨ 그래픽: 좋음', pr: 1.25, shadow: true,  far: 1400, ped: 1.0  },
   ultra:  { label: '💎 그래픽: 최고', pr: 1.65, shadow: true,  far: 1800, ped: 1.2  },
 };
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function applyQuality() {
   const q = QUALITY_CFG[save.quality] || QUALITY_CFG.normal;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
-  renderer.shadowMap.enabled = q.shadow;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_IOS ? Math.min(q.pr, 1.0) : q.pr));
+  renderer.shadowMap.enabled = IS_IOS ? false : q.shadow;
   renderer.shadowMap.type = save.quality === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-  sun.castShadow = q.shadow && !(typeof INT !== 'undefined' && INT.active);
+  sun.castShadow = !IS_IOS && q.shadow && !(typeof INT !== 'undefined' && INT.active);
   if (typeof SPACE === 'undefined' || !SPACE.mode || SPACE.mode === 'snow') {
     camera.far = q.far;
     camera.updateProjectionMatrix();

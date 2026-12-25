@@ -790,7 +790,8 @@ function addPed(W, look, bl, s, name) {
   return ped;
 }
 function spawnPeople(W) {
-  const n = Math.round(W.T.peds * 2 * ((QUALITY_CFG[save.quality] || QUALITY_CFG.normal).ped));
+  const mult = (typeof IS_IOS !== 'undefined' && IS_IOS) ? 1 : 2;
+  const n = Math.round(W.T.peds * mult * ((QUALITY_CFG[save.quality] || QUALITY_CFG.normal).ped));
   for (let i = 0; i < n; i++) addPed(W, randomPersonOpts(), pick(W.blocks), rand(0, 400));
 }
 function spawnCows(W) {

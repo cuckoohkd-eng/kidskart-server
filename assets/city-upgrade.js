@@ -1,9 +1,11 @@
 'use strict';
 // ===== 꼬마 시티 탐험: 그래픽 · 사운드 · 타격감(Game Juice) 업그레이드 =====
 (() => {
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // 1. 고해상도 텍스처 업그레이드 (기존 TEX 객체를 in-place로 교체해 모든 건물·도로·바닥에 즉시 반영)
   function upgradeTex(tex, size, draw) {
     if (!tex) return;
+    if (IS_IOS && size > 256) size = 256;
     const c = document.createElement('canvas');
     c.width = size; c.height = size;
     draw(c.getContext('2d'), size);
@@ -80,9 +82,9 @@
     });
   }
 
-  // 2. 금속·유리·자동차 반사용 경량 PMREM 환경맵 (1회 생성)
+  // 2. 금속·유리·자동차 반사용 경량 PMREM 환경맵 (1회 생성, iOS는 VRAM 절약을 위해 생략)
   try {
-    if (THREE.PMREMGenerator && typeof renderer !== 'undefined' && typeof scene !== 'undefined') {
+    if (!IS_IOS && THREE.PMREMGenerator && typeof renderer !== 'undefined' && typeof scene !== 'undefined') {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
       const envGeo = new THREE.SphereGeometry(20, 16, 10);

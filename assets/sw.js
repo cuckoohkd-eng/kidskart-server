@@ -1,6 +1,6 @@
 'use strict';
 // ===== 꼬마 놀이터 PWA 고속 캐시 (아이폰/웹 앱 실행 속도 향상) =====
-const CACHE_NAME = 'kidskart-pwa-v1';
+const CACHE_NAME = 'kidskart-pwa-v2';
 const CORE_URLS = [
   './',
   './index.html',

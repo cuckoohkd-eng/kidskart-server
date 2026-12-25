@@ -217,7 +217,10 @@
     return true;
   }
 
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   async function init() {
+    if (IS_IOS) { ST.state = 'error'; return false; } // iOS Safari 메모리 제한(탭 튕김) 방지: 내장 한국어 음성 사용
     if (ST.state === 'ready' || ST.state === 'loading') return ST.state === 'ready';
     ST.state = 'loading';
     try {
