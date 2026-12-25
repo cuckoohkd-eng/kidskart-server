@@ -367,8 +367,8 @@ function enterDoor(door) {
     missionEvent('enter', target);
   }, 380);
 }
-function buildInterior(door, startFloor, fromRoof) {
-  clearInterior(); INT.king = null;
+function buildInterior(door, startFloor, fromRoof, shared) {
+  clearInterior(); INT.king = null; INT.sharedHome = !!shared;
   // 우주의 별(눈꽃별)에서 들어오면, 나올 때 다시 그 별로 돌아가요
   INT.spaceMode = SPACE.mode || null;
   if (SPACE.mode) { hideAllSpace(); SPACE.mode = null; }
@@ -378,7 +378,7 @@ function buildInterior(door, startFloor, fromRoof) {
   let sp;
   if (door.shop) { INT.kind = 'shop'; sp = buildShopInt(R, door); }
   else if (door.place && FUN_BUILD[door.place.id]) { INT.kind = door.place.id; sp = FUN_BUILD[door.place.id](R, door); }
-  else if (door === myHomeDoor()) { INT.kind = 'home'; sp = buildMyHome(R, door, myHome(), myName(), true); }
+  else if (door === myHomeDoor() || shared) { INT.kind = 'home'; sp = buildMyHome(R, door, myHome(), myName(), true); }
   else if (door.homeOf) { INT.kind = 'home'; sp = buildMyHome(R, door, door.homeOf.deco, door.homeOf.name, false); }
   else if (door.palace) { INT.kind = 'palace'; sp = buildPalaceInt(R, door); }
   else if (door.friend) { INT.kind = 'friend'; sp = buildFriendInt(R, door); }

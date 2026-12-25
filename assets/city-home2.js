@@ -547,8 +547,7 @@ function goHomeNow() {
     if (!d) { P.mode = 'walk'; fade(false); toast('🏠 집을 찾을 수 없어요'); return; }
     if (world) world.group.visible = true; sky.visible = true; applyQuality();
     P.pos.set(d.x, d.y, d.z); P.vel.set(0, 0, 0); P.onGround = true; P.swim = false;
-    buildInterior(d, 0, false);
-    INT.sharedHome = true;
+    buildInterior(d, 0, false, true);
     P.mode = 'walk'; uiKey = '';
     fade(false);
     const miss = missingParents();
