@@ -25,7 +25,9 @@ function peerRide(pr, dt, show) {
     pr.rv = v;
   }
   v.remote = pr; v.parked = false;
-  v.pos.set(pr.pos.x, v.vt.boat ? 0 : v.pos.y, pr.pos.z);
+  if (v.driver) { v.tilt.remove(v.driver.g); v.driver = null; }
+  v.y = v.vt.boat ? 0 : pr.pos.y;
+  v.pos.set(pr.pos.x, v.y, pr.pos.z);
   v.heading = angDamp(v.heading, +h || 0, 10, dt); v.v = +sp || 0;
   v.g.visible = true; v.g.position.set(v.pos.x, v.y, v.pos.z); v.g.rotation.y = v.heading; v.g.updateMatrixWorld(true);
   const s = v.vt.seats[0], g = pr.person.g;

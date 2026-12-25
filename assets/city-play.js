@@ -973,7 +973,7 @@ function updateVehicleVisuals(dt) {
       v.tilt.rotation.z = (v === P.vehicle ? -v.steer * (v.vt.bike ? 0.3 : 0.08) * clamp(Math.abs(v.v) / 8, 0, 1) : 0) + Math.sin(time * 1.7 + v.bob) * 0.03;
       continue;
     }
-    const gy = v.tr ? 0 : baseGround(v.pos.x, v.pos.z);
+    const gy = v.remote ? v.y : v.tr ? 0 : baseGround(v.pos.x, v.pos.z);
     v.y = damp(v.y, gy, 12, dt);
     v.g.position.set(v.pos.x, v.y, v.pos.z);
     v.g.rotation.y = v.heading;

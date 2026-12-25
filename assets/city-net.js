@@ -388,7 +388,12 @@ function netTick(dt) {
   NET.sendT -= dt;
   if (NET.role && NET.sendT <= 0 && (NET.role === 'host' || NET.myId !== null)) {
     NET.sendT = 0.12;
-    const p = P.mode === 'drive' && P.vehicle ? [P.vehicle.pos.x, P.vehicle.y, P.vehicle.pos.z] : [P.pos.x, P.pos.y, P.pos.z];
+    let p;
+    if (P.mode === 'drive' && P.vehicle) p = [P.vehicle.pos.x, P.vehicle.y, P.vehicle.pos.z];
+    else if (['ride', 'swing', 'seesaw', 'coaster', 'dinoride', 'drawride', 'hslide'].includes(P.mode) && P.person && P.person.g) {
+      const wp = new THREE.Vector3(); P.person.g.getWorldPosition(wp);
+      p = [wp.x, wp.y, wp.z];
+    } else p = [P.pos.x, P.pos.y, P.pos.z];
     netSend({ t: 'st', id: NET.myId, p: p.map(v => Math.round(v * 100) / 100), h: Math.round(P.heading * 100) / 100, m: P.mode, w: myPlace(), hero: P.hero, ht: heroType(), sc: Math.round(P.scale * 100) / 100, pet: PET.me ? [PET.me.kind, PET.me.name] : null,
       v: P.mode === 'drive' && P.vehicle ? [P.vehicle.type, P.vehicle.col || null, Math.round(P.vehicle.heading * 100) / 100, Math.round(P.vehicle.v * 10) / 10] : null,
       tr: P.mode === 'train' ? [Math.round(TR.s * 10) / 10, Math.round(TR.v * 10) / 10] : null });
@@ -413,7 +418,7 @@ function netTick(dt) {
     else if (pr.waveT > 0) { pr.waveT -= dt; pose(p, 'wave', 1, time); }
     else if (pr.mode === 'fly' || pr.mode === 'zip') pose(p, pr.speed > 3 ? 'fly' : 'hover', 1, time);
     else if (pr.mode === 'dive') { pose(p, 'swim', 1, time); p.b.position.y = 0.6; }
-    else if (['rest', 'drive', 'sled', 'cloud', 'coaster', 'dinoride', 'train', 'hslide', 'swing', 'seesaw'].includes(pr.mode)) pose(p, 'sit', 1, time);
+    else if (['rest', 'drive', 'sled', 'cloud', 'coaster', 'dinoride', 'train', 'hslide', 'swing', 'seesaw', 'ride', 'drawride'].includes(pr.mode)) pose(p, 'sit', 1, time);
     else if (pr.mode === 'lsurf') { pose(p, 'walk', 0.2, time); p.armL.rotation.z = 1.2; p.armR.rotation.z = -1.2; }
     else if (pr.mode === 'rocket') g.visible = false;
     else if (pr.speed > 0.4) pose(p, pr.speed > 6 ? 'run' : 'walk', Math.min(1, pr.speed / 4));
