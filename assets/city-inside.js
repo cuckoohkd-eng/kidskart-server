@@ -403,7 +403,7 @@ function clearInterior() {
   if (!INT.group) return;
   scene.remove(INT.group);
   INT.geos.forEach(g => g.dispose());
-  INT.geos = []; INT.group = null; INT.rest = null; INT.active = false; INT.elev = null; INT.tv = null;
+  INT.geos = []; INT.group = null; INT.rest = null; INT.active = false; INT.sharedHome = false; INT.elev = null; INT.tv = null;
 }
 function exitInterior(toRoof, alreadyFaded) {
   if (!INT.active) return;

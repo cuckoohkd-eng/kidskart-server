@@ -61,6 +61,7 @@ const netSend = obj => {
 };
 function myPlace() {
   if (INT.active) {
+    if (INT.kind === 'home' && INT.sharedHome) return 'shared|in|home';
     const d = INT.door, k = d.palace ? 'palace' : d.friend ? d.friend : 'd' + d.id;
     return (INT.spaceMode ? INT.spaceMode : world.key) + '|in|' + k;
   }
@@ -161,6 +162,14 @@ function placeLabel(pl) {
 }
 function goToPeer(pr) {
   if (!pr) return;
+  if (pr.place === 'shared|in|home' && myPlace() !== 'shared|in|home' && typeof goHomeNow === 'function') {
+    goHomeNow();
+    setTimeout(() => {
+      const tp = (pr.has ? pr.tgt : pr.pos);
+      if (tp) { P.pos.set(tp.x + 1.8, tp.y, tp.z + 1.8); if (typeof cam !== 'undefined' && cam.target) cam.target.copy(P.pos); }
+    }, 520);
+    return;
+  }
   if (P.mode === 'drive' && typeof exitVehicle === 'function') exitVehicle();
   if (P.mode === 'rest') P.mode = 'walk';
   const cur = myPlace(), tgtPlace = pr.place || (world ? world.key : 'city');
