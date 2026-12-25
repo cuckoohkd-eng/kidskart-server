@@ -198,7 +198,7 @@ function missingParents() {
 }
 function parentsTick() {
   const hb = $('bHome');
-  if (hb) hb.textContent = (INT.active && INT.kind === 'home' && INT.door === myHomeDoor()) ? '🚪 밖으로' : '🏠 집으로';
+  if (hb) hb.textContent = (INT.active && INT.kind === 'home' && (INT.sharedHome || INT.door === myHomeDoor())) ? '🚪 밖으로' : '🏠 집으로';
   const here = INT.active ? 'inside' : (SPACE.mode || 'town');
   for (const k of ['mom', 'dad']) {
     const pr = PARENTS[k];
@@ -325,18 +325,17 @@ function openParentTv(list) {
 }
 function homePlan(R, door, deco, owner, mine) {
   const y = 0, h = Object.assign({}, HOME_DEFAULT, deco || {}), { a, d, g, i } = HP_X, { A, C: Cz, F2, H } = HP_Z;
-  const _F = F, _FG = FG, _FC = FC, _FB = FB, _WIN = WIN, _addItem = addItem, _addNpc = addNpc, _plantPot = plantPot, _hpBed = hpBed, _hpToy = hpToy, _restAt = restAt;
-  const F = (RR, x, yy, z, w, hh, dd, col, colOn) => _F(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col, colOn);
-  const FG = (RR, x, yy, z, w, hh, dd, col) => _FG(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col);
-  const FC = (RR, x, yy, z, r, hh, col) => _FC(RR, x * HS, yy, z * HS, r * 1.4, hh * 1.1, col);
-  const FB = (RR, x, yy, z, r, col) => _FB(RR, x * HS, yy, z * HS, r * 1.4, col);
-  const WIN = (RR, x, z, ax, len) => _WIN(RR, x * HS, z * HS, ax, len * HS);
-  const addItem = (x, z, yy, ic, lb, fn, r) => _addItem(x * HS, z * HS, yy, ic, lb, fn, (r || 1.3) * 1.4);
-  const addNpc = (x, z, yy, hd, lk, line, poseK) => _addNpc(x * HS, z * HS, yy, hd, lk, line, poseK);
-  const plantPot = (RR, x, yy, z, sc) => _plantPot(RR, x * HS, yy, z * HS, sc * 1.3);
-  const hpBed = (RR, bx, bz, hh, yy) => _hpBed(RR, bx * HS, bz * HS, hh, yy);
-  const hpToy = (RR, tx, tz, hh, yy) => _hpToy(RR, tx * HS, tz * HS, hh, yy);
-  const restAt = (k, wx, yy, wz, hd) => _restAt(k, IO.x + (wx - IO.x) * HS, yy, IO.z + (wz - IO.z) * HS, hd);
+  const mF = (RR, x, yy, z, w, hh, dd, col, colOn) => F(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col, colOn);
+  const mFG = (RR, x, yy, z, w, hh, dd, col) => FG(RR, x * HS, yy, z * HS, w * 1.4, hh * 1.1, dd * 1.4, col);
+  const mFC = (RR, x, yy, z, r, hh, col) => FC(RR, x * HS, yy, z * HS, r * 1.4, hh * 1.1, col);
+  const mFB = (RR, x, yy, z, r, col) => FB(RR, x * HS, yy, z * HS, r * 1.4, col);
+  const mWIN = (RR, x, z, ax, len) => WIN(RR, x * HS, z * HS, ax, len * HS);
+  const mItem = (x, z, yy, ic, lb, fn, r) => addItem(x * HS, z * HS, yy, ic, lb, fn, (r || 1.3) * 1.4);
+  const mNpc = (x, z, yy, hd, lk, line, poseK) => addNpc(x * HS, z * HS, yy, hd, lk, line, poseK);
+  const mPot = (RR, x, yy, z, sc) => plantPot(RR, x * HS, yy, z * HS, sc * 1.3);
+  const mBed = (RR, bx, bz, hh, yy) => hpBed(RR, bx * HS, bz * HS, hh, yy);
+  const mToy = (RR, tx, tz, hh, yy) => hpToy(RR, tx * HS, tz * HS, hh, yy);
+  const mRest = (k, wx, yy, wz, hd) => restAt(k, IO.x + (wx - IO.x) * HS, yy, IO.z + (wz - IO.z) * HS, hd);
   for (const r of HP_ROOMS) hpFloor(R, r[2], h.floor, r[3], r[4], r[5], r[6]);
   hpWalls(R, C(h.wall));
   // 천장 없이 위에서 내려다보는 인형의 집처럼 (평면도처럼 보여요)
@@ -344,27 +343,27 @@ function homePlan(R, door, deco, owner, mine) {
   INT.rooms = HP_ROOMS.map(() => house);
   HOME2.cam = false;
   // 창문
-  for (const [x, z, ax, len] of [[-9.7, A + 0.12, 'x', 1.6], [-6.75, A + 0.12, 'x', 1.6], [-3.4, A + 0.12, 'x', 2], [-0.6, A + 0.12, 'x', 1.6], [2.5, A + 0.12, 'x', 1.4], [-9.4, H - 0.12, 'x', 1.8], [-6.9, H - 0.12, 'x', 1.6], [-3.2, H - 0.12, 'x', 2.2], [-0.4, H - 0.12, 'x', 2.2], [4.2, H - 0.12, 'x', 2], [8.9, H - 0.12, 'x', 2], [a + 0.12, 2.2, 'z', 1.8], [i - 0.12, 4.4, 'z', 1.8]]) WIN(R, x, z, ax, len);
+  for (const [x, z, ax, len] of [[-9.7, A + 0.12, 'x', 1.6], [-6.75, A + 0.12, 'x', 1.6], [-3.4, A + 0.12, 'x', 2], [-0.6, A + 0.12, 'x', 1.6], [2.5, A + 0.12, 'x', 1.4], [-9.4, H - 0.12, 'x', 1.8], [-6.9, H - 0.12, 'x', 1.6], [-3.2, H - 0.12, 'x', 2.2], [-0.4, H - 0.12, 'x', 2.2], [4.2, H - 0.12, 'x', 2], [8.9, H - 0.12, 'x', 2], [a + 0.12, 2.2, 'z', 1.8], [i - 0.12, 4.4, 'z', 1.8]]) mWIN(R, x, z, ax, len);
   // 현관 (나가는 문)
-  F(R, 6.4, y, Cz + 0.12, 1.3, 2.4, 0.08, '#8a5a3b'); FG(R, 6.85, y + 1.2, Cz + 0.18, 0.1, 0.1, 0.05, '#ffd23f');
-  F(R, 7.9, y, -2.1, 0.5, 2.0, 1.4, '#c9a27a', true);
-  addItem(6.4, Cz + 0.9, y, '🚪', '나가기', () => exitInterior(false), 1.3);
+  mF(R, 6.4, y, Cz + 0.12, 1.3, 2.4, 0.08, '#8a5a3b'); mFG(R, 6.85, y + 1.2, Cz + 0.18, 0.1, 0.1, 0.05, '#ffd23f');
+  mF(R, 7.9, y, -2.1, 0.5, 2.0, 1.4, '#c9a27a', true);
+  mItem(6.4, Cz + 0.9, y, '🚪', '나가기', () => exitInterior(false), 1.3);
   const ns = iMesh(new THREE.PlaneGeometry(3.4, 1.2), signMat(`⭐ ${owner}네 대저택`, '#ff6fae', '#ffffff')); ns.position.set(IO.x + 6.4 * HS, y + 3.2, IO.z + Cz * HS + 0.16);
   // 🍳 부엌: ㄷ자 조리대
-  const counter = (x, z, w, dd) => { F(R, x, y, z, w, 0.88, dd, '#f4f6fb', true); F(R, x, y + 0.88, z, w + 0.06, 0.06, dd + 0.06, '#9aa0ad'); };
+  const counter = (x, z, w, dd) => { mF(R, x, y, z, w, 0.88, dd, '#f4f6fb', true); mF(R, x, y + 0.88, z, w + 0.06, 0.06, dd + 0.06, '#9aa0ad'); };
   counter(-2.0, -6.75, 5.7, 0.8); counter(-4.4, -4.85, 0.9, 3.0); counter(-2.65, -3.4, 1.9, 0.8);
-  F(R, -2.4, y + 0.9, -6.75, 1.0, 0.04, 0.55, '#7f8796'); FC(R, -2.4, y + 0.95, -7.0, 0.04, 0.4, '#c9ccd6');
+  mF(R, -2.4, y + 0.9, -6.75, 1.0, 0.04, 0.55, '#7f8796'); mFC(R, -2.4, y + 0.95, -7.0, 0.04, 0.4, '#c9ccd6');
   for (const [sx, sz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) R.solid.add(G.cyl, M(IO.x - 4.4 + sx, y + 0.95, IO.z - 5.3 + sz, 0.3, 0.02, 0.3), C('#2d3436'));
-  F(R, 0.45, y, -6.75, 0.9, 2.1, 0.8, '#e6ecf5', true); F(R, 0.45, y + 1.3, -6.33, 0.85, 0.02, 0.02, '#9aa0ad');
+  mF(R, 0.45, y, -6.75, 0.9, 2.1, 0.8, '#e6ecf5', true); mF(R, 0.45, y + 1.3, -6.33, 0.85, 0.02, 0.02, '#9aa0ad');
   // 🍽️ 식탁과 의자 4개
-  F(R, 0.0, y, -1.4, 1.6, 0.75, 1.0, '#8a5a3b', true);
-  for (const [cx, cz, r] of [[-0.4, -2.2, 0], [0.4, -2.2, 0], [-0.4, -0.6, Math.PI], [0.4, -0.6, Math.PI]]) { F(R, cx, y, cz, 0.45, 0.45, 0.45, '#f4f6fb'); F(R, cx, y + 0.45, cz + (r ? 0.2 : -0.2), 0.45, 0.5, 0.06, '#f4f6fb'); }
+  mF(R, 0.0, y, -1.4, 1.6, 0.75, 1.0, '#8a5a3b', true);
+  for (const [cx, cz, r] of [[-0.4, -2.2, 0], [0.4, -2.2, 0], [-0.4, -0.6, Math.PI], [0.4, -0.6, Math.PI]]) { mF(R, cx, y, cz, 0.45, 0.45, 0.45, '#f4f6fb'); mF(R, cx, y + 0.45, cz + (r ? 0.2 : -0.2), 0.45, 0.5, 0.06, '#f4f6fb'); }
   // 🛋️ 거실: 소파, 탁자, TV
   const sofa = h.sofa === 'none' ? '#b8c0d0' : h.sofa;
-  F(R, 0.9, y, 3.9, 1.0, 0.45, 3.0, sofa, true); F(R, 1.35, y + 0.45, 3.9, 0.22, 0.6, 3.0, sofa); F(R, 0.9, y + 0.45, 2.45, 1.0, 0.25, 0.2, sofa); F(R, 0.9, y + 0.45, 5.35, 1.0, 0.25, 0.2, sofa);
+  mF(R, 0.9, y, 3.9, 1.0, 0.45, 3.0, sofa, true); mF(R, 1.35, y + 0.45, 3.9, 0.22, 0.6, 3.0, sofa); mF(R, 0.9, y + 0.45, 2.45, 1.0, 0.25, 0.2, sofa); mF(R, 0.9, y + 0.45, 5.35, 1.0, 0.25, 0.2, sofa);
   R.solid.add(G.cyl, M(IO.x - 1.6, y + 0.01, IO.z + 3.9, 4.2, 0.02, 3.4), C(h.rug));
-  F(R, -0.5, y, 3.9, 0.7, 0.42, 1.8, '#8a5a3b', true);
-  F(R, d + 0.35, y, 3.9, 0.5, 0.5, 2.6, '#5b3a29', true); F(R, d + 0.2, y + 1.0, 3.9, 0.08, 1.45, 2.5, '#1b1f2a');
+  mF(R, -0.5, y, 3.9, 0.7, 0.42, 1.8, '#8a5a3b', true);
+  mF(R, d + 0.35, y, 3.9, 0.5, 0.5, 2.6, '#5b3a29', true); mF(R, d + 0.2, y + 1.0, 3.9, 0.08, 1.45, 2.5, '#1b1f2a');
   const tv = iMesh(new THREE.PlaneGeometry(3.2, 1.8), new THREE.MeshBasicMaterial({ color: '#2a2f45' })); tv.position.set(IO.x + (d + 0.26) * HS, y + 2.0, IO.z + 3.9 * HS); tv.rotation.y = Math.PI / 2;
   INT.tv = { mesh: tv, on: false }; HOME2.tv = INT.tv;
   const tvToggle = () => {
@@ -377,79 +376,79 @@ function homePlan(R, door, deco, owner, mine) {
     }
     INT.tv.on = !INT.tv.on; if (!INT.tv.on) tv.material.color.set('#2a2f45'); Snd.click(); say(P, INT.tv.on ? pick(['📺 만화 시작! 😆', '📺 우와 재밌다!']) : '📺 TV 끝! 눈이 쉬어요', 1.6);
   };
-  addItem(-3.6, 3.9, y, '📺', mine && missingParents().length ? 'TV로 엄마·아빠 찾기' : 'TV 켜기/끄기', tvToggle, 1.3);
-  plantPot(R, d + 0.5, y, 6.6, 0.8);
+  mItem(-3.6, 3.9, y, '📺', mine && missingParents().length ? 'TV로 엄마·아빠 찾기' : 'TV 켜기/끄기', tvToggle, 1.3);
+  mPot(R, d + 0.5, y, 6.6, 0.8);
   // 🛏️ 엄마 아빠 방: 큰 침대
-  F(R, -9.4, y, 2.2, 3.0, 0.45, 2.6, '#c0834a', true); F(R, -9.4, y + 0.45, 2.2, 2.9, 0.22, 2.5, '#ffffff'); F(R, -8.9, y + 0.67, 2.2, 1.9, 0.1, 2.52, '#b7a6e8');
-  for (const pz of [1.6, 2.8]) F(R, -10.4, y + 0.67, pz, 0.5, 0.16, 0.9, '#ffffff');
-  F(R, a + 0.15, y, 2.2, 0.14, 1.4, 2.8, '#8a5a3b');
-  F(R, -6.0, y, 4.5, 1.2, 1.9, 0.6, '#d9b38c', true);
-  addItem(-7.4, 2.2, y, '😴', '엄마 아빠 침대에서 뒹굴기', () => restAt('sleep', IO.x - 9.2, y + 0.05, IO.z + 2.2, Math.PI / 2), 1.4);
+  mF(R, -9.4, y, 2.2, 3.0, 0.45, 2.6, '#c0834a', true); mF(R, -9.4, y + 0.45, 2.2, 2.9, 0.22, 2.5, '#ffffff'); mF(R, -8.9, y + 0.67, 2.2, 1.9, 0.1, 2.52, '#b7a6e8');
+  for (const pz of [1.6, 2.8]) mF(R, -10.4, y + 0.67, pz, 0.5, 0.16, 0.9, '#ffffff');
+  mF(R, a + 0.15, y, 2.2, 0.14, 1.4, 2.8, '#8a5a3b');
+  mF(R, -6.0, y, 4.5, 1.2, 1.9, 0.6, '#d9b38c', true);
+  mItem(-7.4, 2.2, y, '😴', '엄마 아빠 침대에서 뒹굴기', () => mRest('sleep', IO.x - 9.2, y + 0.05, IO.z + 2.2, Math.PI / 2), 1.4);
   // 🛁 엄마 아빠 화장실
-  R.glass.add(G.box, M(IO.x - 7.2, y + 1.1, IO.z - 3.8, 1.4, 2.2, 1.4), C('#d6f2ff')); FC(R, -7.2, y + 2.1, -3.8, 0.15, 0.06, '#c9ccd6');
-  F(R, -5.75, y, -1.3, 0.55, 0.45, 0.7, '#ffffff', true); F(R, -5.6, y + 0.45, -1.3, 0.25, 0.5, 0.6, '#ffffff');
-  F(R, -6.6, y, -1.0, 0.8, 0.85, 0.45, '#ffffff', true);
+  R.glass.add(G.box, M(IO.x - 7.2, y + 1.1, IO.z - 3.8, 1.4, 2.2, 1.4), C('#d6f2ff')); mFC(R, -7.2, y + 2.1, -3.8, 0.15, 0.06, '#c9ccd6');
+  mF(R, -5.75, y, -1.3, 0.55, 0.45, 0.7, '#ffffff', true); mF(R, -5.6, y + 0.45, -1.3, 0.25, 0.5, 0.6, '#ffffff');
+  mF(R, -6.6, y, -1.0, 0.8, 0.85, 0.45, '#ffffff', true);
   // 🛁 화장실 (욕조)
-  F(R, 9.7, y, -1.2, 2.4, 0.6, 1.1, '#ffffff', true); FG(R, 9.7, y + 0.55, -1.2, 2.1, 0.04, 0.85, '#9ad8ff');
-  F(R, 10.6, y, 0.85, 0.7, 0.45, 0.55, '#ffffff', true); F(R, 10.95, y + 0.45, 0.85, 0.2, 0.5, 0.55, '#ffffff');
-  addItem(9.7, 0.1, y, '🛁', '목욕하기', () => { Snd.water(); P.cheerT = 1.4; say(P, pick(['뽀득뽀득~ 🫧', '첨벙첨벙 목욕 시간! 🛁']), 1.8); for (let k = 0; k < 30; k++) PS.emit(IO.x + 9.7 + rand(-1, 1), y + 0.8, IO.z - 1.2 + rand(-0.4, 0.4), rand(-0.5, 0.5), rand(0.5, 1.5), rand(-0.5, 0.5), 1.2, pick(['#ffffff', '#d6f2ff'])); }, 1.3);
+  mF(R, 9.7, y, -1.2, 2.4, 0.6, 1.1, '#ffffff', true); mFG(R, 9.7, y + 0.55, -1.2, 2.1, 0.04, 0.85, '#9ad8ff');
+  mF(R, 10.6, y, 0.85, 0.7, 0.45, 0.55, '#ffffff', true); mF(R, 10.95, y + 0.45, 0.85, 0.2, 0.5, 0.55, '#ffffff');
+  mItem(9.7, 0.1, y, '🛁', '목욕하기', () => { Snd.water(); P.cheerT = 1.4; say(P, pick(['뽀득뽀득~ 🫧', '첨벙첨벙 목욕 시간! 🛁']), 1.8); for (let k = 0; k < 30; k++) PS.emit(IO.x + 9.7 + rand(-1, 1), y + 0.8, IO.z - 1.2 + rand(-0.4, 0.4), rand(-0.5, 0.5), rand(0.5, 1.5), rand(-0.5, 0.5), 1.2, pick(['#ffffff', '#d6f2ff'])); }, 1.3);
   // 🧺 다용도실
-  for (const [wx, c] of [[1.6, '#ffffff'], [2.7, '#f0f2f7']]) { F(R, wx, y, -6.7, 0.95, 1.0, 0.8, c, true); R.solid.add(G.cyl, M(IO.x + wx, y + 0.55, IO.z - 6.29, 0.6, 0.04, 0.6, 0, Math.PI / 2), C('#9ad8ff')); }
-  addItem(2.1, -5.4, y, '🧺', '빨래 돌리기', () => { Snd.tone(220, 1.2, 'sine', 0.05, 260); say(P, '윙윙~ 빨래가 빙글빙글 🧺', 1.8); }, 1.2);
+  for (const [wx, c] of [[1.6, '#ffffff'], [2.7, '#f0f2f7']]) { mF(R, wx, y, -6.7, 0.95, 1.0, 0.8, c, true); R.solid.add(G.cyl, M(IO.x + wx, y + 0.55, IO.z - 6.29, 0.6, 0.04, 0.6, 0, Math.PI / 2), C('#9ad8ff')); }
+  mItem(2.1, -5.4, y, '🧺', '빨래 돌리기', () => { Snd.tone(220, 1.2, 'sine', 0.05, 260); say(P, '윙윙~ 빨래가 빙글빙글 🧺', 1.8); }, 1.2);
   // 🎹 놀이방: 피아노와 이젤
-  F(R, 2.4, y, -3.4, 1.7, 1.0, 0.55, '#2d3436', true); F(R, 2.4, y + 0.75, -3.08, 1.6, 0.05, 0.22, '#ffffff');
-  for (let k = 0; k < 8; k++) F(R, 1.7 + k * 0.2, y + 0.79, -3.12, 0.08, 0.02, 0.12, '#1b1f2a');
-  addItem(2.4, -2.3, y, '🎹', '피아노 치기', () => { [523, 523, 784, 784, 880, 880, 784, 0, 698, 698, 659, 659, 587, 587, 523].forEach((fq, k) => { if (fq) Snd.tone(fq, 0.3, 'triangle', 0.12, 0, k * 0.3); }); P.cheerT = 3; say(P, '🎵 반짝반짝 작은 별~', 3); }, 1.2);
-  F(R, 3.5, y, -1.2, 0.08, 1.4, 0.08, '#8a5a3b'); F(R, 3.5, y + 1.1, -1.1, 0.7, 0.9, 0.05, '#ffffff');
+  mF(R, 2.4, y, -3.4, 1.7, 1.0, 0.55, '#2d3436', true); mF(R, 2.4, y + 0.75, -3.08, 1.6, 0.05, 0.22, '#ffffff');
+  for (let k = 0; k < 8; k++) mF(R, 1.7 + k * 0.2, y + 0.79, -3.12, 0.08, 0.02, 0.12, '#1b1f2a');
+  mItem(2.4, -2.3, y, '🎹', '피아노 치기', () => { [523, 523, 784, 784, 880, 880, 784, 0, 698, 698, 659, 659, 587, 587, 523].forEach((fq, k) => { if (fq) Snd.tone(fq, 0.3, 'triangle', 0.12, 0, k * 0.3); }); P.cheerT = 3; say(P, '🎵 반짝반짝 작은 별~', 3); }, 1.2);
+  mF(R, 3.5, y, -1.2, 0.08, 1.4, 0.08, '#8a5a3b'); mF(R, 3.5, y + 1.1, -1.1, 0.7, 0.9, 0.05, '#ffffff');
   // ✏️ 공부방
-  F(R, 2.3, y, 4.6, 0.8, 0.75, 1.8, '#d9b38c', true); F(R, 3.0, y, 4.6, 0.45, 0.45, 0.45, '#2d3436'); F(R, 2.05, y + 0.75, 4.2, 0.3, 0.45, 0.4, '#ffd23f');
-  F(R, 5.0, y, 7.0, 2.4, 2.0, 0.4, '#c0834a', true);
-  for (let k = 0; k < 9; k++) F(R, 4.0 + k * 0.25, y + 1.3, 6.85, 0.16, 0.42, 0.25, pick(['#e8384f', '#3d9bff', '#ffd23f', '#34c759', '#a66bff']));
-  addItem(3.6, 4.6, y, '✏️', '공부하기', () => { P.cheerT = 1.6; Snd.bell(); say(P, pick(['숙제 끝! ✏️ 참 잘했어요', '한글 공부 완료! 가나다 📝', '수학 문제 척척! 1+1=2 ✨']), 2.2); }, 1.2);
+  mF(R, 2.3, y, 4.6, 0.8, 0.75, 1.8, '#d9b38c', true); mF(R, 3.0, y, 4.6, 0.45, 0.45, 0.45, '#2d3436'); mF(R, 2.05, y + 0.75, 4.2, 0.3, 0.45, 0.4, '#ffd23f');
+  mF(R, 5.0, y, 7.0, 2.4, 2.0, 0.4, '#c0834a', true);
+  for (let k = 0; k < 9; k++) mF(R, 4.0 + k * 0.25, y + 1.3, 6.85, 0.16, 0.42, 0.25, pick(['#e8384f', '#3d9bff', '#ffd23f', '#34c759', '#a66bff']));
+  mItem(3.6, 4.6, y, '✏️', '공부하기', () => { P.cheerT = 1.6; Snd.bell(); say(P, pick(['숙제 끝! ✏️ 참 잘했어요', '한글 공부 완료! 가나다 📝', '수학 문제 척척! 1+1=2 ✨']), 2.2); }, 1.2);
   // 📚 책방
-  F(R, a + 0.3, y, -5.0, 0.5, 2.2, 3.8, '#a86a3a', true);
-  for (let s = 0; s < 4; s++) for (let k = 0; k < 10; k++) F(R, a + 0.35, y + 0.25 + s * 0.52, -6.6 + k * 0.33, 0.3, 0.38, 0.22, pick(['#e8384f', '#3d9bff', '#ffd23f', '#34c759', '#a66bff', '#ff8fc8']));
-  FB(R, -9.2, y + 0.35, -4.0, 1.0, '#ff8fc8');
-  addItem(-9.2, -4.9, y, '📖', '동화책 읽기', () => { const st = pick([['옛날 옛날에 착한 토끼가 살았어요 🐰', '토끼는 친구들과 당근을 나눠 먹었대요 🥕'], ['아기 별님이 하늘에서 떨어졌어요 ⭐', '친구들이 힘을 모아 하늘로 돌려보냈대요 🌙'], ['꼬마 공룡이 길을 잃었어요 🦖', '엄마 공룡이 꼬옥 안아 주었대요 💗']]); say(P, st[0], 2.6); setTimeout(() => say(P, st[1] + ' 끝!', 2.6), 2800); Snd.pop(); }, 1.3);
+  mF(R, a + 0.3, y, -5.0, 0.5, 2.2, 3.8, '#a86a3a', true);
+  for (let s = 0; s < 4; s++) for (let k = 0; k < 10; k++) mF(R, a + 0.35, y + 0.25 + s * 0.52, -6.6 + k * 0.33, 0.3, 0.38, 0.22, pick(['#e8384f', '#3d9bff', '#ffd23f', '#34c759', '#a66bff', '#ff8fc8']));
+  mFB(R, -9.2, y + 0.35, -4.0, 1.0, '#ff8fc8');
+  mItem(-9.2, -4.9, y, '📖', '동화책 읽기', () => { const st = pick([['옛날 옛날에 착한 토끼가 살았어요 🐰', '토끼는 친구들과 당근을 나눠 먹었대요 🥕'], ['아기 별님이 하늘에서 떨어졌어요 ⭐', '친구들이 힘을 모아 하늘로 돌려보냈대요 🌙'], ['꼬마 공룡이 길을 잃었어요 🦖', '엄마 공룡이 꼬옥 안아 주었대요 💗']]); say(P, st[0], 2.6); setTimeout(() => say(P, st[1] + ' 끝!', 2.6), 2800); Snd.pop(); }, 1.3);
   // 👗 옷방
-  F(R, -6.75, y, A + 0.4, 2.6, 2.2, 0.6, '#ffffff', true);
-  for (let k = 0; k < 7; k++) F(R, -7.8 + k * 0.35, y + 1.1, A + 0.75, 0.25, 0.9, 0.08, pick(['#ff8fc8', '#3d9bff', '#ffd23f', '#34c759', '#ffffff', '#a66bff']));
-  F(R, -5.5, y + 1.2, -5.6, 0.05, 1.6, 0.7, '#d6f2ff');
-  addItem(-6.6, -5.6, y, '👗', '거울 보기', () => { P.cheerT = 1.4; say(P, pick(['오늘도 멋져! ✨', '거울아 거울아~ 🪞', '옷이 딱 맞네! 😊']), 1.8); Snd.bell(); }, 1.2);
+  mF(R, -6.75, y, A + 0.4, 2.6, 2.2, 0.6, '#ffffff', true);
+  for (let k = 0; k < 7; k++) mF(R, -7.8 + k * 0.35, y + 1.1, A + 0.75, 0.25, 0.9, 0.08, pick(['#ff8fc8', '#3d9bff', '#ffd23f', '#34c759', '#ffffff', '#a66bff']));
+  mF(R, -5.5, y + 1.2, -5.6, 0.05, 1.6, 0.7, '#d6f2ff');
+  mItem(-6.6, -5.6, y, '👗', '거울 보기', () => { P.cheerT = 1.4; say(P, pick(['오늘도 멋져! ✨', '거울아 거울아~ 🪞', '옷이 딱 맞네! 😊']), 1.8); Snd.bell(); }, 1.2);
   // 📦 창고
-  for (let k = 0; k < 3; k++) F(R, -10.6 + k * 0.6, y, -1.6, 0.5, 0.5 + (k % 2) * 0.3, 0.5, '#c0834a', true);
+  for (let k = 0; k < 3; k++) mF(R, -10.6 + k * 0.6, y, -1.6, 0.5, 0.5 + (k % 2) * 0.3, 0.5, '#c0834a', true);
   // 🌿 베란다
-  for (let k = 0; k < 4; k++) plantPot(R, -10.4 + k * 1.3, y, 6.7, 0.7);
-  F(R, -6.0, y, 6.4, 0.95, 1.0, 0.8, '#ffffff', true);
-  addItem(-8.3, 6.0, y, '🪴', '화분에 물 주기', () => { Snd.water(); P.cheerT = 1.2; say(P, '쑥쑥 자라라~ 🌱', 1.8); for (let k = 0; k < 20; k++) PS.emit(IO.x - 8.3 + rand(-2, 2), y + 1.2, IO.z + 6.7, 0, rand(0.5, 1.5), 0, 1, pick(['#9ad8ff', '#7dff9a'])); }, 1.3);
+  for (let k = 0; k < 4; k++) mPot(R, -10.4 + k * 1.3, y, 6.7, 0.7);
+  mF(R, -6.0, y, 6.4, 0.95, 1.0, 0.8, '#ffffff', true);
+  mItem(-8.3, 6.0, y, '🪴', '화분에 물 주기', () => { Snd.water(); P.cheerT = 1.2; say(P, '쑥쑥 자라라~ 🌱', 1.8); for (let k = 0; k < 20; k++) PS.emit(IO.x - 8.3 + rand(-2, 2), y + 1.2, IO.z + 6.7, 0, rand(0.5, 1.5), 0, 1, pick(['#9ad8ff', '#7dff9a'])); }, 1.3);
   // ⭐ 내 방
-  hpBed(R, 10.2, 5.4, h, y);
-  addItem(8.9, 5.4, y, '😴', '내 침대에서 자기', () => restAt('sleep', IO.x + 10.2, y + (h.bed === 'car' ? 0.2 : -0.02), IO.z + 5.4, 0), 1.2);
-  hpToy(R, 7.6, 4.6, h, y);
+  mBed(R, 10.2, 5.4, h, y);
+  mItem(8.9, 5.4, y, '😴', '내 침대에서 자기', () => mRest('sleep', IO.x + 10.2, y + (h.bed === 'car' ? 0.2 : -0.02), IO.z + 5.4, 0), 1.2);
+  mToy(R, 7.6, 4.6, h, y);
   R.solid.add(G.cyl, M(IO.x + 8.9, y + 0.012, IO.z + 3.4, 2.4, 0.02, 1.8), C(h.rug));
-  F(R, 10.6, y, 2.1, 1.0, 2.2, 0.6, '#ffffff', true);
-  F(R, i - 0.3, y, 4.0, 0.45, 2.1, 2.2, '#a86a3a', true);
-  for (let sh = 0; sh < 3; sh++) F(R, i - 0.35, y + 0.5 + sh * 0.6, 4.0, 0.36, 0.04, 2.0, '#d9a066');
+  mF(R, 10.6, y, 2.1, 1.0, 2.2, 0.6, '#ffffff', true);
+  mF(R, i - 0.3, y, 4.0, 0.45, 2.1, 2.2, '#a86a3a', true);
+  for (let sh = 0; sh < 3; sh++) mF(R, i - 0.35, y + 0.5 + sh * 0.6, 4.0, 0.36, 0.04, 2.0, '#d9a066');
   const got = Object.keys(mine ? (save.got || {}) : (deco && deco.got) || {}).filter(k => ITEMS[k]);
   got.slice(0, 12).forEach((k, n) => { const m = makeItemMesh(k); m.position.set(IO.x + i - 0.35, y + 0.72 + Math.floor(n / 4) * 0.6, IO.z + 3.25 + (n % 4) * 0.5); m.rotation.y = -Math.PI / 2; m.scale.setScalar(1.1); INT.group.add(m); INT.geos.push(m.geometry); });
-  addItem(i - 1.3, 4.0, y, '🏆', '보물 장식장 보기', () => { say(P, got.length ? `보물이 ${got.length}개나 있어요! ✨` : '아직 비어 있어요. 선물을 받아 와요! 🎁', 2.2); Snd.bell(); }, 1.1);
-  F(R, 9.6, y + 1.9, F2 + 0.12, 1.9, 0.9, 0.04, '#c0834a');
+  mItem(i - 1.3, 4.0, y, '🏆', '보물 장식장 보기', () => { say(P, got.length ? `보물이 ${got.length}개나 있어요! ✨` : '아직 비어 있어요. 선물을 받아 와요! 🎁', 2.2); Snd.bell(); }, 1.1);
+  mF(R, 9.6, y + 1.9, F2 + 0.12, 1.9, 0.9, 0.04, '#c0834a');
   const pic = iMesh(new THREE.PlaneGeometry(2.2, 0.8), signMat(h.pic, '#ffffff', '#000000')); pic.position.set(IO.x + 9.6 * HS, y + 2.6, IO.z + F2 * HS + 0.18);
-  if (mine) addItem(8.9, 2.8, y, '🛠️', '내 방 꾸미기', homeMenu, 1.1);
+  if (mine) mItem(8.9, 2.8, y, '🛠️', '내 방 꾸미기', homeMenu, 1.1);
   // 조명
-  for (const r of HP_ROOMS) { if (r[4] - r[3] < 1.5 || r[6] - r[5] < 1.5) continue; FG(R, (r[3] + r[4]) / 2, y + HPH - 0.06, (r[5] + r[6]) / 2, 0.7, 0.08, 0.7, '#fff6d6'); }
-  if (h.light === 'star') for (let k = 0; k < 24; k++) FG(R, rand(g + 0.3, i - 0.3), y + HPH - 0.03, rand(F2 + 0.3, H - 0.3), 0.08, 0.03, 0.08, '#fff6c4');
-  else if (h.light === 'rainbow') ['#ff4f4f', '#ff9f43', '#ffe066', '#5fd36b', '#4fa8ff', '#a66bff'].forEach((c, k) => FG(R, (g + i) / 2, y + HPH - 0.04, F2 + 0.5 + k * 0.9, i - g - 0.4, 0.03, 0.22, c));
+  for (const r of HP_ROOMS) { if (r[4] - r[3] < 1.5 || r[6] - r[5] < 1.5) continue; mFG(R, (r[3] + r[4]) / 2, y + HPH - 0.06, (r[5] + r[6]) / 2, 0.7, 0.08, 0.7, '#fff6d6'); }
+  if (h.light === 'star') for (let k = 0; k < 24; k++) mFG(R, rand(g + 0.3, i - 0.3), y + HPH - 0.03, rand(F2 + 0.3, H - 0.3), 0.08, 0.03, 0.08, '#fff6c4');
+  else if (h.light === 'rainbow') ['#ff4f4f', '#ff9f43', '#ffe066', '#5fd36b', '#4fa8ff', '#a66bff'].forEach((c, k) => mFG(R, (g + i) / 2, y + HPH - 0.04, F2 + 0.5 + k * 0.9, i - g - 0.4, 0.03, 0.22, c));
   // 👩 엄마와 👨 아빠 (우리 집에만, 집에 있을 때만)
   HOME2.mom = HOME2.dad = null;
   if (mine) {
     if (PARENTS.mom.loc === 'home') {
-      HOME2.mom = addNpc(-2.6, -2.45, y, Math.PI, Object.assign({}, LOOK_DEFAULT, MOM_LOOK), `${myName()} 왔구나! 손 씻고 간식 먹자 💗`);
-      const mIt = addItem(-2.6, -1.55, y, '👩', '엄마랑 놀기 / 손잡기', momMenu, 1.4); mIt.parentKey = 'mom';
+      HOME2.mom = mNpc(-2.6, -2.45, y, Math.PI, Object.assign({}, LOOK_DEFAULT, MOM_LOOK), `${myName()} 왔구나! 손 씻고 간식 먹자 💗`);
+      const mIt = mItem(-2.6, -1.55, y, '👩', '엄마랑 놀기 / 손잡기', momMenu, 1.4); mIt.parentKey = 'mom';
     }
     if (PARENTS.dad.loc === 'home') {
-      HOME2.dad = addNpc(0.85, 3.9, y - 0.12, -Math.PI / 2, Object.assign({}, LOOK_DEFAULT, DAD_LOOK), `우리 ${myName()}! 아빠랑 놀까? 😄`, 'sit');
-      const dIt = addItem(-0.3, 2.5, y, '👨', '아빠랑 놀기 / 손잡기', dadMenu, 1.3); dIt.parentKey = 'dad';
+      HOME2.dad = mNpc(0.85, 3.9, y - 0.12, -Math.PI / 2, Object.assign({}, LOOK_DEFAULT, DAD_LOOK), `우리 ${myName()}! 아빠랑 놀까? 😄`, 'sit');
+      const dIt = mItem(-0.3, 2.5, y, '👨', '아빠랑 놀기 / 손잡기', dadMenu, 1.3); dIt.parentKey = 'dad';
     }
     const miss = missingParents();
     if (miss.length) {
@@ -565,6 +564,14 @@ function goHomeNow() {
   b.addEventListener('click', e => { e.stopPropagation(); goHomeNow(); });
   col.appendChild(b);
   const st = document.createElement('style');
-  st.textContent = '.mcol{display:flex;flex-direction:column;gap:.6vh;align-items:stretch}.homeb{height:min(8.5vh,30px);border-radius:999px;font-size:min(3.3vh,13px);font-weight:900;color:#fff;background:linear-gradient(145deg,#ffb020,#ff6fae)!important;border:2px solid #fff!important;box-shadow:0 3px 0 #c9456f;white-space:nowrap;padding:0 4px;pointer-events:auto}.homeb:active{transform:translateY(2px);box-shadow:0 1px 0 #c9456f}';
+  st.textContent = '.mcol{display:flex;flex-direction:column;gap:.6vh;align-items:stretch}.homeb{height:min(8.5vh,30px);border-radius:999px;font-size:min(3.3vh,13px);font-weight:900;color:#fff;background:linear-gradient(145deg,#ffb020,#ff6fae)!important;border:2px solid #fff!important;box-shadow:0 3px 0 #c9456f;white-space:nowrap;padding:0 4px;pointer-events:auto;display:flex;align-items:center;justify-content:center}.homeb:active{transform:translateY(2px);box-shadow:0 1px 0 #c9456f}';
   document.head.appendChild(st);
+  if (typeof wonMenu === 'function') {
+    const _wmH = wonMenu;
+    wonMenu = function () {
+      const a = _wmH();
+      if (Array.isArray(a)) a.unshift({ icon: '🏠', label: '대저택 집으로 가기', sub: '접속한 친구들과 함께 모이는 10배 큰 집!', fn: goHomeNow });
+      return a;
+    };
+  }
 })();
