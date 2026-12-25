@@ -146,9 +146,72 @@ function dropPeer(id) {
 }
 function netChip() {
   const el = $('netChip'); if (!el) return;
+  el.style.pointerEvents = 'auto'; el.style.cursor = 'pointer';
+  if (!el._bound) { el._bound = true; el.addEventListener('click', () => { if (typeof Snd !== 'undefined') Snd.click(); openPeerList(); }); }
   const n = NET.peers.size;
   el.classList.toggle('hidden', !NET.role || !playing);
   el.textContent = n ? `📶 친구 ${n}명` : (NET.b && NET.b.isWs && NET.myId !== null) ? '📶 온라인 (대기 중)' : NET.role === 'host' ? '📶 친구 기다리는 중' : '📶 연결 중…';
+}
+function placeLabel(pl) {
+  if (!pl) return '탐험 중';
+  const [b, inf] = String(pl).split('|');
+  const m = (typeof MAPS !== 'undefined' && MAPS[b]) ? `${MAPS[b].icon} ${MAPS[b].name}` : (typeof DESTS !== 'undefined' && DESTS[b]) ? `${DESTS[b].icon} ${DESTS[b].name}` : b;
+  return inf === 'in' ? `${m} (실내)` : m;
+}
+function goToPeer(pr) {
+  if (!pr) return;
+  if (P.mode === 'drive' && typeof exitVehicle === 'function') exitVehicle();
+  if (P.mode === 'rest') P.mode = 'walk';
+  const cur = myPlace(), tgtPlace = pr.place || (world ? world.key : 'city');
+  const [basePlace, inFlag, doorKey] = tgtPlace.split('|');
+  const tp = (pr.has ? pr.tgt : pr.pos) || new THREE.Vector3(world ? world.size / 2 : 0, 0, world ? world.size / 2 : 0);
+
+  if (cur !== tgtPlace) {
+    if (typeof INT !== 'undefined' && INT.active && typeof exitInterior === 'function') exitInterior();
+    if (typeof MAPS !== 'undefined' && MAPS[basePlace]) {
+      if (typeof SPACE !== 'undefined' && SPACE.mode) SPACE.mode = '';
+      if (!world || world.key !== basePlace) {
+        save.map = basePlace;
+        if (typeof store === 'function') store();
+        if (typeof buildWorldSeeded === 'function') buildWorldSeeded(basePlace);
+        if (typeof renderMaps === 'function') renderMaps();
+      }
+      if (inFlag === 'in' && doorKey && doorKey.startsWith('d') && world && world.doors) {
+        const d = world.doors[doorKey.slice(1) | 0];
+        if (d && typeof enterDoor === 'function') enterDoor(d);
+      }
+    } else if (typeof rocketGo === 'function' && typeof DESTS !== 'undefined' && DESTS[basePlace]) {
+      rocketGo(basePlace);
+      toast(`🚀 ${pr.name}님이 있는 ${DESTS[basePlace].name}(으)로 출발해요!`);
+      return;
+    }
+  }
+  P.pos.set(tp.x + 1.8, tp.y, tp.z + 1.8);
+  P.vel.set(0, 0, 0);
+  if (typeof cam !== 'undefined' && cam.target) cam.target.copy(P.pos);
+  if (typeof Snd !== 'undefined') Snd.pop();
+  if (typeof PS !== 'undefined') PS.burst(P.pos.x, P.pos.y + 1, P.pos.z, 35, ['#5be7ff', '#ffd23f', '#ffffff'], 5);
+  toast(`🚀 ${pr.name}님이 있는 곳으로 이동했어요!`);
+}
+function openPeerList() {
+  const list = [...NET.peers.values()];
+  if (!list.length) {
+    toast('아직 접속한 친구가 없어요! 친구가 들어오면 여기에서 바로 갈 수 있어요 📶');
+    return;
+  }
+  sheet(`📶 접속 친구 (${list.length}명)`, list.map(pr => ({
+    icon: '🧑',
+    label: pr.name || '친구',
+    sub: placeLabel(pr.place),
+    fn: () => {
+      setTimeout(() => {
+        sheet(`🤝 ${pr.name || '친구'}`, [
+          { icon: '🚀', label: '친구한테 가기', sub: `${placeLabel(pr.place)} 위치로 바로 이동!`, fn: () => goToPeer(pr) },
+          { icon: '👋', label: '인사·대결 메뉴', sub: '가까이 있을 때 인사하거나 대결하기', fn: () => { if (typeof netWave === 'function') netWave(pr); } },
+        ]);
+      }, 40);
+    },
+  })));
 }
 // ---------- 받은 메시지 ----------
 window.onNet = s => {
